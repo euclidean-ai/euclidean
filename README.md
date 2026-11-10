@@ -3,7 +3,7 @@
 Diagnose retrieval problems in pgvector, using code search for AI agents as
 the workload. Compares exact vector, approximate vector, and lexical search.
 
-Status: Module 1 (benchmark labels and metrics). See `PROGRESS.MD`.
+Status: Module 1 (benchmark labels and metrics).
 
 ```
 uv run pytest
