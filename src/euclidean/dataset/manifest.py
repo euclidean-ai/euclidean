@@ -135,10 +135,21 @@ class Manifest(_Strict):
     @model_validator(mode="after")
     def _benchmark_rules(self) -> "Manifest":
         seen: set[str] = set()
+        query_owner: dict[str, str] = {}  # source_ref -> reviewed case id
         for case in self.cases:
             if case.id in seen:
                 raise ValueError(f"duplicate case id {case.id!r}")
             seen.add(case.id)
+            # Two commits can fix one issue (backport, two-step fix). Two reviewed
+            # cases with one query would double-count it, and if the hash split
+            # puts them in dev and heldout, tuning on dev leaks into heldout.
+            if case.status == ReviewStatus.REVIEWED:
+                other = query_owner.setdefault(case.source_ref, case.id)
+                if other != case.id:
+                    raise ValueError(
+                        f"reviewed cases {other!r} and {case.id!r} share the query source "
+                        f"{case.source_ref}; keep one and reject the other"
+                    )
             expected = assign_split(case.id, self.dataset.heldout_fraction)
             if case.split != expected:
                 raise ValueError(

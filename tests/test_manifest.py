@@ -71,6 +71,7 @@ def test_only_reviewed_cases_are_scored(tmp_path):
         (lambda d: d["cases"][0].update(extra_field=1), "extra"),
         (lambda d: d["cases"][0].update(query_source="pr_text"), "pr_text query"),
         (lambda d: d["cases"][0].pop("query_source"), "query_source"),
+        (lambda d: d["cases"][1].update(status="reviewed"), "share the query source"),
         (lambda d: d["cases"][0].update(split="heldout" if d["cases"][0]["split"] == "dev" else "dev"), "hash split"),
     ],
 )
@@ -79,6 +80,13 @@ def test_invalid_manifests_are_rejected(tmp_path, mutate, message):
     mutate(data)
     with pytest.raises(ManifestError, match=message):
         load_manifest(write(tmp_path, data))
+
+
+def test_candidates_may_share_a_query_source(tmp_path):
+    # BASE already has c1 (reviewed) and c2 (candidate) with the same source_ref.
+    data = copy.deepcopy(BASE)
+    data["cases"].append(make_case("c3", status="rejected"))
+    assert len(load_manifest(write(tmp_path, data)).cases) == 3
 
 
 def test_split_is_stable():
