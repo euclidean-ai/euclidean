@@ -3,8 +3,10 @@
 Design rules:
 - Labels come from an independent source (a fix commit or a human review),
   never from search results. Each case records where its labels came from.
-- The corpus is one pinned commit. Labels must point at files and symbols
-  that exist in that commit, or the case cannot be scored.
+- Each case is scored at the parent of its fix commit (base_commit). Labels
+  must point at files and symbols that exist there, or the case cannot be
+  scored. A symbol the fix created at module level has no pre-fix chunk, so
+  it is listed in dropped_symbols instead.
 - The dev/heldout split is a deterministic hash of the case id, so nobody
   can move a hard case to the other split by hand.
 """
@@ -93,8 +95,11 @@ class BenchmarkCase(_Strict):
     query_source: QuerySource
     relevant_files: list[str] = Field(min_length=1)
     relevant_symbols: list[str] = Field(default_factory=list)
+    dropped_symbols: list[str] = Field(default_factory=list)
     label_source: LabelSource
     source_ref: str  # fix commit SHA, PR/issue URL, or reviewer note
+    fix_commit: str | None = None
+    base_commit: str | None = None
     status: ReviewStatus
     split: Split
     notes: str = ""
@@ -106,7 +111,18 @@ class BenchmarkCase(_Strict):
             raise ValueError("id must be lowercase letters, digits, '_', '.', '-'")
         return v
 
-    @field_validator("relevant_files", "relevant_symbols")
+    @field_validator("fix_commit", "base_commit")
+    @classmethod
+    def _full_commit(cls, v: str | None) -> str | None:
+        if v is not None and not SHA_RE.match(v):
+            raise ValueError("commits must be full 40-character lowercase hex SHAs")
+        return v
+
+    @property
+    def label_incomplete(self) -> bool:
+        return bool(self.dropped_symbols)
+
+    @field_validator("relevant_files", "relevant_symbols", "dropped_symbols")
     @classmethod
     def _no_duplicates(cls, v: list[str]) -> list[str]:
         if len(v) != len(set(v)):
@@ -121,6 +137,16 @@ class BenchmarkCase(_Strict):
                 raise ValueError(f"symbol {sym!r} must look like 'path::Qualified.name'")
             if symbol_file(sym) not in files:
                 raise ValueError(f"symbol {sym!r} is in a file that is not in relevant_files")
+        for sym in self.dropped_symbols:
+            if "::" not in sym:
+                raise ValueError(f"dropped symbol {sym!r} must look like 'path::Qualified.name'")
+            if sym in self.relevant_symbols:
+                raise ValueError(f"symbol {sym!r} is both relevant and dropped")
+        if self.label_source == LabelSource.FIX_COMMIT:
+            if self.fix_commit is None or self.base_commit is None:
+                raise ValueError("a fix_commit case needs fix_commit and base_commit")
+            if self.fix_commit == self.base_commit:
+                raise ValueError("base_commit must be the parent of fix_commit, not the same commit")
         if self.status == ReviewStatus.REVIEWED and self.query_source == QuerySource.PR_TEXT:
             raise ValueError("a reviewed case cannot use a pr_text query (it leaks the fix); "
                              "rewrite it (author_rewrite) or reject the case")
@@ -187,10 +213,17 @@ def check_against_repo(manifest: Manifest, repo_files: set[str], repo_symbols: s
     for case in manifest.cases:
         if case.status == ReviewStatus.REJECTED:
             continue
-        for f in case.relevant_files:
-            if f not in repo_files:
-                problems.append(f"{case.id}: file {f} is not in the pinned commit")
-        for s in case.relevant_symbols:
-            if s not in repo_symbols:
-                problems.append(f"{case.id}: symbol {s} is not in the pinned commit")
+        problems.extend(check_case(case, repo_files, repo_symbols, "the pinned commit"))
+    return problems
+
+
+def check_case(case: BenchmarkCase, repo_files: set[str], repo_symbols: set[str],
+               where: str = "its base commit") -> list[str]:
+    problems = []
+    for f in case.relevant_files:
+        if f not in repo_files:
+            problems.append(f"{case.id}: file {f} is not in {where}")
+    for s in case.relevant_symbols:
+        if s not in repo_symbols:
+            problems.append(f"{case.id}: symbol {s} is not in {where}")
     return problems
