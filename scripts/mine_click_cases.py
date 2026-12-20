@@ -4,10 +4,13 @@ Output cases have status 'candidate'. A person must review each one and set
 status to 'reviewed' (or 'rejected') before it counts in any score.
 
 Label rules:
+- Each case is scored at the parent of its fix commit (base_commit).
 - relevant_files: files under src/click/ that the fix changed and that exist
-  at the pinned commit.
+  at the parent.
 - relevant_symbols: the innermost def/class around each changed line, taken
-  from the post-fix version, kept only if it exists at the pinned commit.
+  from the post-fix version and mapped to the parent. A symbol the fix added
+  inside a function or class becomes that enclosing scope; one it added at
+  module level goes to dropped_symbols.
 Query rule:
 - Prefer the linked GitHub issue (it describes the problem, not the fix).
 - Follow backport PRs to the original PR. Skip release PRs.
@@ -41,7 +44,7 @@ from euclidean.dataset.gitrepo import GitRepo
 from euclidean.dataset.manifest import Manifest, QuerySource, assign_split
 from euclidean.dataset.merge import merge_cases
 from euclidean.dataset.linking import LinkStrength, PRKind, backport_source, issue_refs, pr_kind
-from euclidean.dataset.symbols import MODULE, enclosing_symbol, extract_symbols, module_noise_lines, symbol_ids
+from euclidean.dataset.labels import fix_labels
 
 REPO_URL = "https://github.com/pallets/click.git"
 API = "https://api.github.com/repos/pallets/click"
@@ -142,11 +145,6 @@ def main() -> int:
 
     repo = GitRepo(args.repo)
     pin = repo.resolve(args.pin)
-    pin_files = repo.list_files(pin)
-    pin_symbols: set[str] = set()
-    for f in pin_files:
-        if f.startswith("src/click/") and f.endswith(".py"):
-            pin_symbols |= symbol_ids(f, repo.show(pin, f))
 
     cases, skipped = [], []
     scanned: set[str] = set()  # every commit examined, mined or skipped
@@ -154,21 +152,10 @@ def main() -> int:
         if len(cases) >= args.max_cases:
             break
         scanned.add(f"click-{sha[:7]}")
-        files = [f for f in files if f in pin_files]
-        symbols: list[str] = []
-        for f in files:
-            post_fix = repo.show(sha, f)
-            syms, noise = extract_symbols(post_fix), module_noise_lines(post_fix)
-            for line in repo.changed_lines(sha, f):
-                name = enclosing_symbol(syms, line)
-                if name == MODULE and line in noise:
-                    continue  # imports, blank lines, comments: not the place of a fix
-                sid = f"{f}::{name}"
-                if sid in pin_symbols and sid not in symbols:
-                    symbols.append(sid)
-        files = [f for f in files if any(sym.startswith(f + "::") for sym in symbols)]
+        labels = fix_labels(repo, sha, files)
+        files, symbols = labels.labels.files, labels.labels.symbols
         if not files or not symbols:
-            skipped.append(f"{sha[:7]} {subject}: labels missing at pinned commit")
+            skipped.append(f"{sha[:7]} {subject}: no labels at the parent commit")
             continue
         query, ref, source, note = find_query(sha, subject)
         if not query:
@@ -181,8 +168,11 @@ def main() -> int:
             "query_source": source.value,
             "relevant_files": files,
             "relevant_symbols": symbols,
+            **({"dropped_symbols": labels.labels.dropped} if labels.labels.dropped else {}),
             "label_source": "fix_commit",
             "source_ref": ref,
+            "fix_commit": labels.fix_commit,
+            "base_commit": labels.base_commit,
             "status": "candidate",
             "split": assign_split(case_id, args.heldout_fraction).value,
             "notes": f"fix commit {sha}: {subject}. {note}",

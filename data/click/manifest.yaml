@@ -18,6 +18,8 @@ cases:
   - src/click/utils.py::_make_default_short_help
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3865
+  fix_commit: f67c2bb6c2f055c1c7a57cd46c3697fc26a7742e
+  base_commit: 6d5bac5c712195cbfa9666ba0ecbf0573cdea356
   status: rejected
   split: dev
   notes: 'fix commit f67c2bb6c2f055c1c7a57cd46c3697fc26a7742e: Fix short help abbreviation. LEAKAGE RISK:
@@ -44,15 +46,19 @@ cases:
   relevant_files:
   - src/click/core.py
   relevant_symbols:
-  - src/click/core.py::_echo_aborted
   - src/click/core.py::Command.main
+  dropped_symbols:
+  - src/click/core.py::_echo_aborted
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3802
+  fix_commit: fc518e41218b447e875fe27244ae692c269bcb77
+  base_commit: 08a7bc6d2a2af02268b09b3b5fd8079546c81c03
   status: reviewed
   split: dev
   notes: 'fix commit fc518e41218b447e875fe27244ae692c269bcb77: Fix race condition on `KeyboardInterrupt`
     arriving in `Command.main()`. query from issue (mentions); fix PR https://github.com/pallets/click/pull/3818
-    | REVIEW 2026-11-08: PR says it addresses #3802; symptom in prompt(), fix in Command.main'
+    | REVIEW 2026-11-08: PR says it addresses #3802; symptom in prompt(), fix in Command.main | LABEL
+    RULE 2026-12-20: scored at parent 08a7bc6; _echo_aborted dropped (not in the parent commit)'
 - id: click-f58ca3e
   query: 'Fix `copy`, `deepcopy` and `pickle` of `Sentinel` members
 
@@ -70,6 +76,8 @@ cases:
   - src/click/_utils.py::Sentinel.__reduce_ex__
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3805
+  fix_commit: f58ca3e81424a35626c8a475eb59ab95589008ce
+  base_commit: 420c8fb44eeadb537cae69d2fee3796e808558dd
   status: rejected
   split: dev
   notes: 'fix commit f58ca3e81424a35626c8a475eb59ab95589008ce: Fix `copy`, `deepcopy` and `pickle` of
@@ -92,6 +100,8 @@ cases:
   - src/click/_termui_impl.py::_tempfilepager
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3777
+  fix_commit: a6256bfb5971d5e58585fe7b6c656134e1ade5a4
+  base_commit: 61b69e967e525bd502f5bf42def4d551e761fe0e
   status: rejected
   split: dev
   notes: 'fix commit a6256bfb5971d5e58585fe7b6c656134e1ade5a4: Forwards all user''s parameters set in
@@ -118,16 +128,20 @@ cases:
   relevant_files:
   - src/click/core.py
   relevant_symbols:
-  - src/click/core.py::_HELP_OPTION_STORAGE_NAME
   - src/click/core.py::Command.get_params
   - src/click/core.py::Command.get_help_option
+  dropped_symbols:
+  - src/click/core.py::_HELP_OPTION_STORAGE_NAME
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2819
+  fix_commit: 3495fba163dd61dea837cd557095df6c21515ac8
+  base_commit: 8a4ce842564ae94ab050062db8525196ad476c19
   status: reviewed
   split: dev
   notes: 'fix commit 3495fba163dd61dea837cd557095df6c21515ac8: Warn when an argument name collide with
     other parameters. query from issue (closes); fix PR https://github.com/pallets/click/pull/3678 | REVIEW
-    2026-11-08: issue closed by fix PR; fix adds a collision warning (accepted as the fix)'
+    2026-11-08: issue closed by fix PR; fix adds a collision warning (accepted as the fix) | LABEL RULE
+    2026-12-20: scored at parent 8a4ce84; _HELP_OPTION_STORAGE_NAME dropped (not in the parent commit)'
 - id: click-07c909f
   query: 'Validate `style()` color arguments
 
@@ -141,6 +155,8 @@ cases:
   - src/click/termui.py::style
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3677
+  fix_commit: 07c909f23f0f83b5ca137c167b9a134d66201f67
+  base_commit: 7925a3410d7098c28cfca3b2baa6c852666bbd14
   status: rejected
   split: dev
   notes: 'fix commit 07c909f23f0f83b5ca137c167b9a134d66201f67: Validate style() color arguments, fix explicit
@@ -160,6 +176,8 @@ cases:
   - src/click/decorators.py::version_option.callback
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2331
+  fix_commit: bec59289d8cf9b9b4010642b2fee483e5f8eeefc
+  base_commit: 916883afad450c0c9bbc4212817900949131adbd
   status: reviewed
   split: dev
   notes: 'fix commit bec59289d8cf9b9b4010642b2fee483e5f8eeefc: Fix `package_name` resolution when top-level
@@ -174,6 +192,8 @@ cases:
   - src/click/core.py::Argument.make_metavar
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3578
+  fix_commit: 762c97eef7c1b3779678992f26a553a2a8c80793
+  base_commit: 8929d392781c8113bc569f388c15c47b94f86581
   status: reviewed
   split: heldout
   notes: 'fix commit 762c97eef7c1b3779678992f26a553a2a8c80793: Fix double-bracketing of choices in synopsis.
@@ -201,11 +221,14 @@ cases:
   - src/click/_termui_impl.py::_nullpager
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3449
+  fix_commit: 051bb0f30b545cf7426deef819811815297c2798
+  base_commit: cd9bdd96a9dcc8e4ecabd45b5c244dbc70034484
   status: reviewed
   split: heldout
   notes: 'fix commit 051bb0f30b545cf7426deef819811815297c2798: Do not let the GC close a borrowed `stdout`.
     query from issue (mentions); fix PR https://github.com/pallets/click/pull/3533 | REVIEW 2026-11-08:
-    PR completes the fix for #3449'
+    PR completes the fix for #3449 | LABEL CHECK 2026-12-20: fix commit at parent also gives [''src/click/utils.py::KeepOpenFile'']
+    (reviewed labels kept; needs a person)'
 - id: click-9a2d169
   query: "`types`: fix variance issues and improve type coverage\n\nThe generic types in `click.types`\
     \ were all parametrized using an invariant type parameter. This can easily lead to unexpected type\
@@ -228,6 +251,8 @@ cases:
   - src/click/types.py::NumberRangeInfoDict
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3450
+  fix_commit: 9a2d169fcf5c3cce7b0cd5971ca2786e1f72c210
+  base_commit: 77bd81f3f0c9d7fc8e1ca83f641c41489c508991
   status: rejected
   split: dev
   notes: 'fix commit 9a2d169fcf5c3cce7b0cd5971ca2786e1f72c210: fix generic typed dict `TypeError` on Python
@@ -258,6 +283,8 @@ cases:
   - src/click/shell_completion.py::FishComplete.format_completion
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3043
+  fix_commit: b7e5fd4cc7de70280eccd39f2bb956df617e5519
+  base_commit: 5b1aba82745cbde04c75e0bab995e5ddf0804196
   status: reviewed
   split: heldout
   notes: 'fix commit b7e5fd4cc7de70280eccd39f2bb956df617e5519: Fix broken fish completion and multiline
@@ -286,6 +313,8 @@ cases:
   - src/click/core.py::Parameter.handle_parse_result
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3458
+  fix_commit: 7d05a59b9d46a415d85937630d1d812cf477f60a
+  base_commit: 4b24a6c8f6658ef89fd6db4dcaf8ee88eef75dfa
   status: reviewed
   split: dev
   notes: 'fix commit 7d05a59b9d46a415d85937630d1d812cf477f60a: Fix get_parameter_source() during type
@@ -316,6 +345,8 @@ cases:
   - src/click/_termui_impl.py::open_url
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2994
+  fix_commit: c6bf75fa74bff6523375cf91f97af0a7aae85fce
+  base_commit: 3c12ce7050bf63c9fa522e5d7b95543037da0f63
   status: reviewed
   split: dev
   notes: 'fix commit c6bf75fa74bff6523375cf91f97af0a7aae85fce: Fixes windows specific error regarding
@@ -335,6 +366,8 @@ cases:
   - src/click/types.py::Choice.shell_complete
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3015
+  fix_commit: 32ae2acd3474a57d2450ea849545b2e1258bf76a
+  base_commit: bee33141650ce7c91551f5fac9ebfb0c8fca473e
   status: reviewed
   split: dev
   notes: 'fix commit 32ae2acd3474a57d2450ea849545b2e1258bf76a: choice shell autocompletion to use normalize_choice().
@@ -398,6 +431,8 @@ cases:
   - src/click/formatting.py::HelpFormatter.write_usage
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3360
+  fix_commit: 0551bf53588ae87f462d336f24f853a156fefe3a
+  base_commit: 7c99ebe23b931f27562d926814423cce85fd9766
   status: reviewed
   split: dev
   notes: 'fix commit 0551bf53588ae87f462d336f24f853a156fefe3a: Fix `HelpFormatter.write_usage` producing
@@ -426,6 +461,8 @@ cases:
   - src/click/core.py::Parameter.handle_parse_result
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3403
+  fix_commit: 0f71fe771ceefd5715b3b375c9b2e3a701c0648e
+  base_commit: c943271a269e6941fcc51e3506ead074b9dda6be
   status: candidate
   split: dev
   notes: 'fix commit 0f71fe771ceefd5715b3b375c9b2e3a701c0648e: Fix dual-option arbitration to respect
@@ -454,6 +491,8 @@ cases:
   - src/click/termui.py::prompt
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2809
+  fix_commit: a09c1c655eef3d43181eb46036b66cf058d72df4
+  base_commit: fc6c7c47edd6110b6bd5a1a5297b2035214b0cd1
   status: candidate
   split: heldout
   notes: 'fix commit a09c1c655eef3d43181eb46036b66cf058d72df4: fix: show custom error message in prompt
@@ -483,6 +522,8 @@ cases:
   - src/click/shell_completion.py::FishComplete.format_completion
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3043
+  fix_commit: 19fd4d6e18bc9fce451f92f422696b11169faa57
+  base_commit: c69643b60cf971cd5d8e5d3902632807ceab9b8f
   status: candidate
   split: dev
   notes: 'fix commit 19fd4d6e18bc9fce451f92f422696b11169faa57: Fix: Ensure fish completion handles multiline
@@ -499,6 +540,8 @@ cases:
   - src/click/_termui_impl.py::open_url
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/3186
+  fix_commit: c5cced7b3096804567688df645194e3ed3dfa88b
+  base_commit: 2468b70997a6ec27ced4b4867954c90da3f92075
   status: candidate
   split: dev
   notes: 'fix commit c5cced7b3096804567688df645194e3ed3dfa88b: fix: `_termui_impl.open_url()` — ''start''
@@ -545,11 +588,14 @@ cases:
   relevant_files:
   - src/click/termui.py
   relevant_symbols:
-  - src/click/termui.py::_readline_prompt
   - src/click/termui.py::prompt.prompt_func
   - src/click/termui.py::confirm
+  dropped_symbols:
+  - src/click/termui.py::_readline_prompt
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2968
+  fix_commit: 2468b70997a6ec27ced4b4867954c90da3f92075
+  base_commit: ddede2147c9370ab8275f81db4826b6895d2e7dc
   status: candidate
   split: dev
   notes: 'fix commit 2468b70997a6ec27ced4b4867954c90da3f92075: Fix readline backspace/line-wrapping on
@@ -578,6 +624,8 @@ cases:
   - src/click/core.py::Parameter.consume_value
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2745
+  fix_commit: 3a3e0350b6a2ea3e799440d48e779acabcf44de9
+  base_commit: 8bd8b4a074c55c03b6eb5666edc44a9c43df38a2
   status: candidate
   split: dev
   notes: 'fix commit 3a3e0350b6a2ea3e799440d48e779acabcf44de9: Split string values from `default_map`
@@ -606,6 +654,8 @@ cases:
   - src/click/exceptions.py::UsageError.show
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2790
+  fix_commit: 1241abaed4e441582a21f4bf90c8482de02b92df
+  base_commit: f1f191ecd2c790b161187c78e7c88440e9524e5c
   status: candidate
   split: dev
   notes: 'fix commit 1241abaed4e441582a21f4bf90c8482de02b92df: Use non-shadowed help option name in error
@@ -633,10 +683,11 @@ cases:
   - src/click/testing.py::_NamedTextIOWrapper
   - src/click/testing.py::_NamedTextIOWrapper.__init__
   - src/click/testing.py::_NamedTextIOWrapper.close
-  - src/click/testing.py::_NamedTextIOWrapper.fileno
   - src/click/testing.py::CliRunner.isolation
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2865
+  fix_commit: 8762c7752cf1632d082c76922b15fef06ac3a2f1
+  base_commit: 878de46100e9c29aea9dab5b385b8116863cb5e3
   status: candidate
   split: dev
   notes: 'fix commit 8762c7752cf1632d082c76922b15fef06ac3a2f1: Expose original file descriptor in `CliRunner`.
@@ -659,6 +710,8 @@ cases:
   - src/click/core.py::Option.get_default
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3121
+  fix_commit: c653ec820093ed1dda41aae8d35bff7834b0344a
+  base_commit: 878de46100e9c29aea9dab5b385b8116863cb5e3
   status: candidate
   split: heldout
   notes: 'fix commit c653ec820093ed1dda41aae8d35bff7834b0344a: Reconcile default value passing and default
@@ -676,11 +729,14 @@ cases:
   relevant_files:
   - src/click/_termui_impl.py
   relevant_symbols:
+  - src/click/_termui_impl.py::pager
   - src/click/_termui_impl.py::_pipepager
   - src/click/_termui_impl.py::_tempfilepager
   - src/click/_termui_impl.py::Editor.edit_files
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/1026
+  fix_commit: b96c2601af4e01341b4d2c0db494ebee4aef8f42
+  base_commit: 04ef3a6f473deb2499721a8d11f92a7d2c0912f2
   status: candidate
   split: dev
   notes: 'fix commit b96c2601af4e01341b4d2c0db494ebee4aef8f42: Document and fix command string sanitizing
@@ -708,6 +764,8 @@ cases:
   - src/click/core.py::Option.get_help_extra
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3298
+  fix_commit: d340b0c1202284a1b9d0ca892549208527d586ce
+  base_commit: 04ef3a6f473deb2499721a8d11f92a7d2c0912f2
   status: candidate
   split: dev
   notes: 'fix commit d340b0c1202284a1b9d0ca892549208527d586ce: Fix speculative speculative empty string
@@ -728,10 +786,11 @@ cases:
   - src/click/core.py
   relevant_symbols:
   - src/click/core.py::Option.__init__
-  - src/click/core.py::Option.get_default
   - src/click/core.py::Option
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3121
+  fix_commit: 546f2851f414b07413777ebcae89b2c21a685252
+  base_commit: ae46cfd6bc997804893adc799589248eadcdbc29
   status: candidate
   split: dev
   notes: 'fix commit 546f2851f414b07413777ebcae89b2c21a685252: Fix callable ``flag_value`` being instantiated
@@ -755,6 +814,8 @@ cases:
   - src/click/core.py::Parameter.process_value
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3136
+  fix_commit: 437e1e3295c7ec979fc1bf285bb402ca20d847e7
+  base_commit: ea70da487b05d6bb758d472a3a9ffab4a5b7fcd5
   status: candidate
   split: dev
   notes: 'fix commit 437e1e3295c7ec979fc1bf285bb402ca20d847e7: Temporarily provide a fake context to the
@@ -781,6 +842,8 @@ cases:
   - src/click/_termui_impl.py::_tempfilepager
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2943
+  fix_commit: 34723d12b1e5abe1459813ce0596535da53b55d8
+  base_commit: 309ce9178707e1efaf994f191d062edbdffd5ce6
   status: candidate
   split: heldout
   notes: 'fix commit 34723d12b1e5abe1459813ce0596535da53b55d8: Fix _pipepager()/_tempfilepage() to work
@@ -803,6 +866,8 @@ cases:
   - src/click/core.py::Parameter.handle_parse_result
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3071
+  fix_commit: 1c20dc6e724cd5625faaa17b715ba928d44c08bf
+  base_commit: 6a1c0d077311f180b356965914e2de5b9e0fdb44
   status: candidate
   split: dev
   notes: 'fix commit 1c20dc6e724cd5625faaa17b715ba928d44c08bf: Fix default handling to defer UNSET normalization.
@@ -826,6 +891,8 @@ cases:
   - src/click/shell_completion.py::FishComplete.get_completion_args
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2995
+  fix_commit: 701b313160be12752e49b3f7cea32402c0969a69
+  base_commit: 3be1f33c8e0b13295853f6aa64d1f7412b5312df
   status: candidate
   split: dev
   notes: 'fix commit 701b313160be12752e49b3f7cea32402c0969a69: Fix completions for quoted/escaped parameters
@@ -908,6 +975,8 @@ cases:
   - src/click/termui.py::confirm
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/3019
+  fix_commit: 812b8000f79c1fbb747a2de5114fc74515558857
+  base_commit: a8b41c077b225c30921a78190507a463a20ebb1b
   status: candidate
   split: dev
   notes: 'fix commit 812b8000f79c1fbb747a2de5114fc74515558857: Fix rendering when `prompt_suffix` is empty.
@@ -937,6 +1006,8 @@ cases:
   - src/click/shell_completion.py::ZshComplete.format_completion
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2703
+  fix_commit: a1235aacb1be55dc66ddcfefbf64dec44b6ab54d
+  base_commit: 565f36d5bc4a15d304337b749e113fb4477b1843
   status: candidate
   split: heldout
   notes: 'fix commit a1235aacb1be55dc66ddcfefbf64dec44b6ab54d: Fix Zsh completions with colons (#2846).
@@ -963,10 +1034,11 @@ cases:
   - src/click/core.py::Option.value_from_envvar
   - src/click/core.py::Option.consume_value
   - src/click/types.py::BoolParamType
-  - src/click/types.py::BoolParamType.str_to_bool
   - src/click/types.py::BoolParamType.convert
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2952
+  fix_commit: 9caedb9206103dfb5465e1916bc2f13b9c10c0e4
+  base_commit: 5c1239b0116b66492cdd0848144ab3c78a04495a
   status: candidate
   split: dev
   notes: 'fix commit 9caedb9206103dfb5465e1916bc2f13b9c10c0e4: Fix reconciliation of envvar with default,
@@ -995,6 +1067,8 @@ cases:
   - src/click/shell_completion.py::_resolve_context
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2906
+  fix_commit: ac6a2acfdb4550c35ce69ce54db502ba96c96324
+  base_commit: 884af5c20fdc95c9c7352df35c37273391464fb9
   status: candidate
   split: dev
   notes: 'fix commit ac6a2acfdb4550c35ce69ce54db502ba96c96324: Fix shell completion for nested groups.
@@ -1023,6 +1097,8 @@ cases:
   - src/click/core.py::Option.__init__
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2894
+  fix_commit: 4fd2fea0db423d242aedcae0a5f664efe0a93484
+  base_commit: 9ce34f20d2370f2e298268227edf0ffce6b9725f
   status: candidate
   split: heldout
   notes: 'fix commit 4fd2fea0db423d242aedcae0a5f664efe0a93484: Fix condition for setting flag value when
@@ -1041,6 +1117,8 @@ cases:
   - src/click/testing.py::CliRunner.isolation
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2732
+  fix_commit: ffd43e9dc3b90bd698088fc7ebac9dbc6a4444b2
+  base_commit: 9ce8bd84a66526e194668e8d4a05c45dd5b067a4
   status: candidate
   split: dev
   notes: 'fix commit ffd43e9dc3b90bd698088fc7ebac9dbc6a4444b2: Fixed missing reset on _compat.should_strip_ansi..
@@ -1065,12 +1143,15 @@ cases:
   relevant_files:
   - src/click/core.py
   relevant_symbols:
-  - src/click/core.py::<module>
   - src/click/core.py::iter_params_for_processing
   - src/click/core.py::Command.__init__
   - src/click/core.py::Command.get_help_option
+  dropped_symbols:
+  - src/click/core.py::<module>
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/2811
+  fix_commit: 70c673d37eb91ba42a129be9037caf3ebed62f3e
+  base_commit: 273fb90106726daa16e1033eca0d677de76345eb
   status: candidate
   split: heldout
   notes: 'fix commit 70c673d37eb91ba42a129be9037caf3ebed62f3e: Fix eagerness of help option generated
@@ -1095,6 +1176,8 @@ cases:
   - src/click/core.py::Context.exit
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/pull/2680
+  fix_commit: c326df95e9e3da0425360e030413f6a3ee25fdee
+  base_commit: a8c05427602d12842c53ce48b03b5d6b5c0c6693
   status: candidate
   split: heldout
   notes: 'fix commit c326df95e9e3da0425360e030413f6a3ee25fdee: Fix closing of callbacks on CLI exit (#2680).
@@ -1117,6 +1200,8 @@ cases:
   - src/click/types.py::Choice.get_metavar
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2356
+  fix_commit: 1a4d8c1bb1e8f8e214ede7223bd2c05dc2ce006a
+  base_commit: 02046e7a19480f85fff7e4577486518abe47e401
   status: candidate
   split: heldout
   notes: 'fix commit 1a4d8c1bb1e8f8e214ede7223bd2c05dc2ce006a: Fix metavar for Choice options when show_choices=False
@@ -1141,6 +1226,8 @@ cases:
   - src/click/utils.py::echo
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2606
+  fix_commit: afc86c748c214939e2293ec00879d85293bcd9fa
+  base_commit: 53f14d3ac4791718f259531dec3433e04a6e45ce
   status: candidate
   split: dev
   notes: 'fix commit afc86c748c214939e2293ec00879d85293bcd9fa: Fix colored output on Windows (#2607).
@@ -1161,6 +1248,8 @@ cases:
   - src/click/core.py::Option.get_help_record
   label_source: fix_commit
   source_ref: https://github.com/pallets/click/issues/2500
+  fix_commit: 61f8101f4e0d02cb902ef17853fa35ad88185265
+  base_commit: c021f05c838c1d0401ebc340d1de9b663c7fb578
   status: candidate
   split: dev
   notes: 'fix commit 61f8101f4e0d02cb902ef17853fa35ad88185265: Fix printing of default option value to
