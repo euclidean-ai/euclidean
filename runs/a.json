@@ -1,0 +1,1103 @@
+{
+ "cases": {
+  "click-0551bf5": {
+   "base_commit": "7c99ebe23b931f27562d926814423cce85fd9766",
+   "identifier_overlap": true,
+   "label_incomplete": false,
+   "labels": [
+    "src/click/formatting.py::HelpFormatter.write_usage"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-32ae2ac": {
+   "base_commit": "bee33141650ce7c91551f5fac9ebfb0c8fca473e",
+   "identifier_overlap": false,
+   "label_incomplete": false,
+   "labels": [
+    "src/click/types.py::Choice.shell_complete"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-3495fba": {
+   "base_commit": "8a4ce842564ae94ab050062db8525196ad476c19",
+   "identifier_overlap": false,
+   "label_incomplete": true,
+   "labels": [
+    "src/click/core.py::Command.get_help_option",
+    "src/click/core.py::Command.get_params"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-7d05a59": {
+   "base_commit": "4b24a6c8f6658ef89fd6db4dcaf8ee88eef75dfa",
+   "identifier_overlap": false,
+   "label_incomplete": false,
+   "labels": [
+    "src/click/core.py::Parameter.handle_parse_result"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-bec5928": {
+   "base_commit": "916883afad450c0c9bbc4212817900949131adbd",
+   "identifier_overlap": true,
+   "label_incomplete": false,
+   "labels": [
+    "src/click/decorators.py::version_option",
+    "src/click/decorators.py::version_option.callback"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-c6bf75f": {
+   "base_commit": "3c12ce7050bf63c9fa522e5d7b95543037da0f63",
+   "identifier_overlap": false,
+   "label_incomplete": false,
+   "labels": [
+    "src/click/_termui_impl.py::open_url"
+   ],
+   "labels_without_chunk": []
+  },
+  "click-fc518e4": {
+   "base_commit": "08a7bc6d2a2af02268b09b3b5fd8079546c81c03",
+   "identifier_overlap": true,
+   "label_incomplete": true,
+   "labels": [
+    "src/click/core.py::Command.main"
+   ],
+   "labels_without_chunk": []
+  }
+ },
+ "conventions": {
+  "corpus": "each case is searched at its base_commit (parent of the fix)",
+  "labels": "relevant_symbols only; dropped_symbols are not scored",
+  "mean_clean": "mean over cases whose query names no label symbol or file",
+  "mrr": "MRR@k; a first hit after rank k scores 0",
+  "ndcg": "binary gains; ideal puts min(|labels|, k) hits first",
+  "precision": "divides by k",
+  "scored_cases": "reviewed cases of the chosen split",
+  "unit": "symbol id; chunks map to their symbol, first position kept"
+ },
+ "corpus": {
+  "chunker": "symbol-v1",
+  "versions": {
+   "08a7bc6d2a2af02268b09b3b5fd8079546c81c03": "2ca4182c2bd12edf90c853719e432a5c121aac3e4e1b9401cab1b7ea604d5d37",
+   "3c12ce7050bf63c9fa522e5d7b95543037da0f63": "ac59732deca91cd5f52856b86853d00d49d95a8571ba1e51be9d1188d8c10b10",
+   "4b24a6c8f6658ef89fd6db4dcaf8ee88eef75dfa": "cdeb43ef2ad67a426c7aa0e6e0426326f2afa8b57623ee300d6b9e7729a92e58",
+   "7c99ebe23b931f27562d926814423cce85fd9766": "85decbe2cf917bee4a47f9774903fc55f8c9f685657c5e9e7475794e4533a079",
+   "8a4ce842564ae94ab050062db8525196ad476c19": "a211a9b37503684b960660158e2c655ad813f0a8245c7b7560c2acef917ebb96",
+   "916883afad450c0c9bbc4212817900949131adbd": "3f79018efe2db00d02621e2408dbadcca97ceaed71414908c99236861c721286",
+   "bee33141650ce7c91551f5fac9ebfb0c8fca473e": "00303cc1d250f0c75af697543545b649be43a440d8992461c782df53e1d47b21"
+  }
+ },
+ "dataset": {
+  "manifest_sha256": "95452565902343f15d292c4b3ce9a0fcceb360b811aa53421afdd72a3ff07a4e",
+  "n_cases": 7,
+  "n_clean": 4,
+  "name": "click",
+  "split": "dev"
+ },
+ "embeddings": {
+  "bge-small": {
+   "dim": 384,
+   "model": "bge-small",
+   "model_id": "BAAI/bge-small-en-v1.5",
+   "normalized": true,
+   "template": "header-v1",
+   "truncated_documents": 77,
+   "truncated_queries": 0,
+   "truncation_unknown": 0
+  }
+ },
+ "engines": {
+  "numpy": {
+   "numpy": "2.2.6"
+  },
+  "python": {
+   "python": "3.10.20"
+  }
+ },
+ "k": 10,
+ "methods": {
+  "bm25": {
+   "mean": {
+    "mrr": 0.319444,
+    "ndcg": 0.389814,
+    "precision": 0.085714,
+    "recall": 0.714286
+   },
+   "mean_clean": {
+    "mrr": 0.059028,
+    "ndcg": 0.154124,
+    "precision": 0.05,
+    "recall": 0.5
+   },
+   "per_query": {
+    "click-0551bf5": {
+     "metrics": {
+      "mrr": 0.5,
+      "ndcg": 0.63093,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "452d038d98d7c054",
+      "8b5f6067b55f3cad",
+      "1c2c273c73400793",
+      "1337a10571e3b6ab",
+      "150791cb843f5700",
+      "55713b40818bf3df",
+      "4b4d542e4fde000e",
+      "cc23e26d3fff96c1",
+      "1bfc0fadc1331619",
+      "d29f913b254bb10d"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Command",
+      "src/click/formatting.py::HelpFormatter.write_usage",
+      "src/click/core.py::Context",
+      "src/click/testing.py::CliRunner.isolation._patched_pdb_init",
+      "src/click/core.py::Command.main",
+      "src/click/utils.py::_detect_program_name",
+      "src/click/core.py::Option",
+      "src/click/core.py::Group",
+      "src/click/utils.py::_expand_args",
+      "src/click/testing.py::CliRunner"
+     ]
+    },
+    "click-32ae2ac": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "a71ef76f65f69efe",
+      "fea8e9bbf9191957",
+      "4b4d542e4fde000e",
+      "cbe92bb104a956e2",
+      "19491be7bd51ccac",
+      "1c2c273c73400793",
+      "146c7ad7e13481cb",
+      "ae8d542ab547a046",
+      "452d038d98d7c054",
+      "557a1fb0a2c667f1"
+     ],
+     "top_symbols": [
+      "src/click/core.py::ParameterSource",
+      "src/click/core.py::Parameter",
+      "src/click/core.py::Option",
+      "src/click/types.py::Choice",
+      "src/click/shell_completion.py::split_arg_string",
+      "src/click/core.py::Context",
+      "src/click/types.py::Tuple",
+      "src/click/types.py::Choice.normalize_choice",
+      "src/click/core.py::Command",
+      "src/click/_termui_impl.py::getchar"
+     ]
+    },
+    "click-3495fba": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d01568f8d7c73052",
+      "9005fcb53027faf4",
+      "57db2a101e94bab7",
+      "143ccdb153667e69",
+      "ea7c1c05d9184a0a",
+      "8737941c5bfa8846",
+      "7e8f7b0289164bc7",
+      "181dfb9e3eeb14bd",
+      "8cd2fab2b440d2ed",
+      "f43ca8b62804f98a"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Context",
+      "src/click/core.py::Option",
+      "src/click/parser.py::_OptionParser",
+      "src/click/core.py::Parameter",
+      "src/click/core.py::Command",
+      "src/click/core.py::Context.__init__",
+      "src/click/core.py::Context.invoke",
+      "src/click/decorators.py::version_option",
+      "src/click/utils.py::echo",
+      "src/click/termui.py::prompt"
+     ]
+    },
+    "click-7d05a59": {
+     "metrics": {
+      "mrr": 0.111111,
+      "ndcg": 0.30103,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "729296575608e8a6",
+      "7c9bee415f530199",
+      "a934f4f90c1e8a6d",
+      "55713b40818bf3df",
+      "a71ef76f65f69efe",
+      "2001aedd78fff55e",
+      "4569cb96511f451a",
+      "13856838f113a2e9",
+      "412d907a43cfee1f",
+      "f7992d7276a56ce0"
+     ],
+     "top_symbols": [
+      "src/click/shell_completion.py::_is_incomplete_argument",
+      "src/click/core.py::Parameter.consume_value",
+      "src/click/core.py::Command.shell_complete",
+      "src/click/utils.py::_detect_program_name",
+      "src/click/core.py::ParameterSource",
+      "src/click/core.py::Option.consume_value",
+      "src/click/types.py::ParamType",
+      "src/click/core.py::Context.get_parameter_source",
+      "src/click/core.py::Parameter.handle_parse_result",
+      "src/click/core.py::Parameter.resolve_envvar_value"
+     ]
+    },
+    "click-bec5928": {
+     "metrics": {
+      "mrr": 1.0,
+      "ndcg": 0.850345,
+      "precision": 0.2,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "ee84403646ad77e8",
+      "55713b40818bf3df",
+      "7e8f7b0289164bc7",
+      "1c4f1547938ee35b",
+      "ae6dc38afd6c64f1",
+      "e0638bb874443a81",
+      "5b84b988cc1bab12",
+      "0fdf137690ed201a",
+      "f7992d7276a56ce0",
+      "12de9c925887bbcd"
+     ],
+     "top_symbols": [
+      "src/click/decorators.py::version_option",
+      "src/click/utils.py::_detect_program_name",
+      "src/click/core.py::Context.invoke",
+      "src/click/core.py::Command.parse_args",
+      "src/click/decorators.py::version_option.callback",
+      "src/click/decorators.py::option",
+      "src/click/core.py::Parameter.process_value",
+      "src/click/core.py::Option.resolve_envvar_value",
+      "src/click/core.py::Parameter.resolve_envvar_value",
+      "src/click/core.py::Parameter.__init__"
+     ]
+    },
+    "click-c6bf75f": {
+     "metrics": {
+      "mrr": 0.125,
+      "ndcg": 0.315465,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "55713b40818bf3df",
+      "d66efe7c4217ab97",
+      "bb3a34f698684a1f",
+      "6005bfc2055b7cc1",
+      "002700384bdca256",
+      "c706d4695ad9461d",
+      "f000c7a8ee1ccdf3",
+      "f07f96ac1ba4686e",
+      "d29f913b254bb10d",
+      "ee84403646ad77e8"
+     ],
+     "top_symbols": [
+      "src/click/utils.py::_detect_program_name",
+      "src/click/termui.py::launch",
+      "src/click/types.py::Path",
+      "src/click/_termui_impl.py::_tempfilepager",
+      "src/click/shell_completion.py::BashComplete._check_version",
+      "src/click/utils.py::get_app_dir",
+      "src/click/_termui_impl.py::_pipepager",
+      "src/click/_termui_impl.py::open_url",
+      "src/click/testing.py::CliRunner",
+      "src/click/decorators.py::version_option"
+     ]
+    },
+    "click-fc518e4": {
+     "metrics": {
+      "mrr": 0.5,
+      "ndcg": 0.63093,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "d314093e9aec908a",
+      "2fd6dd27faa0ef7e",
+      "df1c903010dc05e3",
+      "4f9cd6a76c9dbd2b",
+      "557a1fb0a2c667f1",
+      "1c4f1547938ee35b",
+      "89e6bfe42fb51f7b",
+      "6441c3af544ad87a",
+      "b4c3d17bef3204d4",
+      "55713b40818bf3df"
+     ],
+     "top_symbols": [
+      "src/click/termui.py::prompt.prompt_func",
+      "src/click/core.py::Command.main",
+      "src/click/termui.py::confirm",
+      "src/click/termui.py::_readline_prompt",
+      "src/click/_termui_impl.py::getchar",
+      "src/click/core.py::Command.parse_args",
+      "src/click/termui.py::prompt",
+      "src/click/_termui_impl.py::_pipepager",
+      "src/click/testing.py::CliRunner.invoke",
+      "src/click/utils.py::_detect_program_name"
+     ]
+    }
+   },
+   "settings": {
+    "b": 0.75,
+    "engine": "python",
+    "k1": 1.2,
+    "role": "reference",
+    "template": "header-v1",
+    "tokenizer": "ident-v1"
+   }
+  },
+  "exact:bge-small@numpy": {
+   "mean": {
+    "mrr": 0.314286,
+    "ndcg": 0.357008,
+    "precision": 0.071429,
+    "recall": 0.5
+   },
+   "mean_clean": {
+    "mrr": 0.175,
+    "ndcg": 0.217032,
+    "precision": 0.05,
+    "recall": 0.375
+   },
+   "per_query": {
+    "click-0551bf5": {
+     "metrics": {
+      "mrr": 0.5,
+      "ndcg": 0.63093,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "7ab332781282e169",
+      "8b5f6067b55f3cad",
+      "9a838f651658844c",
+      "0c713e8dd2aae22a",
+      "3760bd8ba38df4cd",
+      "07dac9ddb5953b4e",
+      "6945b9c744d01f6c",
+      "4f29db205f1b5c49",
+      "6d9e6d2ac85cded2",
+      "cbb0af9f1eb88b87"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Command.format_usage",
+      "src/click/formatting.py::HelpFormatter.write_usage",
+      "src/click/core.py::Command.format_help",
+      "src/click/core.py::Command.format_help_text",
+      "src/click/decorators.py::help_option.show_help",
+      "src/click/core.py::Command.get_usage",
+      "src/click/exceptions.py::UsageError.show",
+      "src/click/core.py::Command.format_options",
+      "src/click/core.py::Context.get_usage",
+      "src/click/formatting.py::HelpFormatter.write_heading"
+     ]
+    },
+    "click-32ae2ac": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "a71ef76f65f69efe",
+      "ae8d542ab547a046",
+      "cbe92bb104a956e2",
+      "b3e3e6cd7b6bcc95",
+      "2c34a16d946a005c",
+      "50834cabf6edf30b",
+      "d6b509ca8e19b334",
+      "c24480887ffe6e85",
+      "2fb9ce34077f0e44",
+      "4387892556268078"
+     ],
+     "top_symbols": [
+      "src/click/core.py::ParameterSource",
+      "src/click/types.py::Choice.normalize_choice",
+      "src/click/types.py::Choice",
+      "src/click/types.py::Choice.__init__",
+      "src/click/shell_completion.py::CompletionItem",
+      "src/click/core.py::Option.__init__",
+      "src/click/types.py::Choice.convert",
+      "src/click/shell_completion.py::_resolve_incomplete",
+      "src/click/core.py::Option.prompt_for_value",
+      "src/click/shell_completion.py::CompletionItem.__init__"
+     ]
+    },
+    "click-3495fba": {
+     "metrics": {
+      "mrr": 0.2,
+      "ndcg": 0.237198,
+      "precision": 0.1,
+      "recall": 0.5
+     },
+     "top_chunks": [
+      "50d74e880c725ccb",
+      "910886437d8a1d10",
+      "ea7c1c05d9184a0a",
+      "09bf7d61227659fa",
+      "f7fbbd93dec121b3",
+      "0c01b8d1a3d3ef20",
+      "8619c49f93b6b91e",
+      "f852a9403248d884",
+      "4b93240847b97d9a",
+      "b2c481bf27384466"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Command.__init__",
+      "src/click/core.py::Argument",
+      "src/click/core.py::Command",
+      "src/click/decorators.py::help_option",
+      "src/click/core.py::Command.get_help_option",
+      "src/click/core.py::Option.get_help_record",
+      "src/click/core.py::Context.get_help",
+      "src/click/core.py::Command.get_help",
+      "src/click/core.py::Group.resolve_command",
+      "src/click/parser.py::_OptionParser.__init__"
+     ]
+    },
+    "click-7d05a59": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "13856838f113a2e9",
+      "a71ef76f65f69efe",
+      "3ad01442bd681df3",
+      "7c9bee415f530199",
+      "fea8e9bbf9191957",
+      "06ea0dfc75177340",
+      "9562328a0eadf0f4",
+      "0d34140099bf0143",
+      "638ee1543c909efe",
+      "eedec2be1f85ebc1"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Context.get_parameter_source",
+      "src/click/core.py::ParameterSource",
+      "src/click/core.py::Context.set_parameter_source",
+      "src/click/core.py::Parameter.consume_value",
+      "src/click/core.py::Parameter",
+      "src/click/shell_completion.py::BashComplete.source",
+      "src/click/core.py::Parameter.get_default",
+      "src/click/core.py::Parameter.to_info_dict",
+      "src/click/types.py::UnprocessedParamType.convert",
+      "src/click/types.py::StringParamType.convert"
+     ]
+    },
+    "click-bec5928": {
+     "metrics": {
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "precision": 0.2,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "ee84403646ad77e8",
+      "ae6dc38afd6c64f1",
+      "92a809e09516739e",
+      "55713b40818bf3df",
+      "0499b9f54ffe218e",
+      "df819d5515b0bdcd",
+      "71bccafc75de8ed6",
+      "8e8a89d7f1000e7a",
+      "ae31c20cc280b7c2",
+      "0fdf137690ed201a"
+     ],
+     "top_symbols": [
+      "src/click/decorators.py::version_option",
+      "src/click/decorators.py::version_option.callback",
+      "src/click/parser.py::__getattr__",
+      "src/click/utils.py::_detect_program_name",
+      "src/click/__init__.py::__getattr__",
+      "src/click/types.py::Choice.get_metavar",
+      "src/click/core.py::__getattr__",
+      "src/click/exceptions.py::BadOptionUsage",
+      "src/click/types.py::FloatParamType",
+      "src/click/core.py::Option.resolve_envvar_value"
+     ]
+    },
+    "click-c6bf75f": {
+     "metrics": {
+      "mrr": 0.5,
+      "ndcg": 0.63093,
+      "precision": 0.1,
+      "recall": 1.0
+     },
+     "top_chunks": [
+      "d66efe7c4217ab97",
+      "f07f96ac1ba4686e",
+      "55713b40818bf3df",
+      "c706d4695ad9461d",
+      "f87c2af6a8651dec",
+      "ab6a587c72076de3",
+      "bd3aecd106dfe3cd",
+      "eecf098e51d27c44",
+      "548ccbdd907230a8",
+      "35d974d1404dfb21"
+     ],
+     "top_symbols": [
+      "src/click/termui.py::launch",
+      "src/click/_termui_impl.py::open_url",
+      "src/click/utils.py::_detect_program_name",
+      "src/click/utils.py::get_app_dir",
+      "src/click/_termui_impl.py::Editor.edit_files",
+      "src/click/shell_completion.py::_SOURCE_ZSH",
+      "src/click/_compat.py::WIN",
+      "src/click/_winconsole.py::CommandLineToArgvW",
+      "src/click/_winconsole.py::STDIN_FILENO",
+      "src/click/_winconsole.py::EOF"
+     ]
+    },
+    "click-fc518e4": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d314093e9aec908a",
+      "df1c903010dc05e3",
+      "4d2049fe43f40f10",
+      "6ff754cf875fd415",
+      "59ba02f87163a5e8",
+      "c025335a7cf4afaa",
+      "447d65cb246d927a",
+      "b4c3d17bef3204d4",
+      "89e6bfe42fb51f7b",
+      "57512b56484b3331"
+     ],
+     "top_symbols": [
+      "src/click/termui.py::prompt.prompt_func",
+      "src/click/termui.py::confirm",
+      "src/click/testing.py::CliRunner",
+      "src/click/exceptions.py::ClickException",
+      "src/click/_termui_impl.py::_translate_ch_to_exc",
+      "src/click/exceptions.py::Abort",
+      "src/click/core.py::Context.abort",
+      "src/click/testing.py::CliRunner.invoke",
+      "src/click/termui.py::prompt",
+      "src/click/testing.py::CliRunner.isolation.hidden_input"
+     ]
+    }
+   },
+   "settings": {
+    "engine": "numpy",
+    "model": "bge-small",
+    "role": "record",
+    "similarity": "inner product of unit vectors",
+    "template": "header-v1"
+   }
+  },
+  "largest-file": {
+   "mean": {
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "precision": 0.0,
+    "recall": 0.0
+   },
+   "mean_clean": {
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "precision": 0.0,
+    "recall": 0.0
+   },
+   "per_query": {
+    "click-0551bf5": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "b209a1db107045a2",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-32ae2ac": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "b209a1db107045a2",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-3495fba": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "4325c981d00fa113",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-7d05a59": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "b209a1db107045a2",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-bec5928": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "4325c981d00fa113",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-c6bf75f": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "b209a1db107045a2",
+      "ab03dce6f50bcfca",
+      "dad05a1c72a09e21"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing",
+      "src/click/core.py::iter_params_for_processing.sort_key"
+     ]
+    },
+    "click-fc518e4": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "d8b25246d49d9238",
+      "a0b2b26c697aebd5",
+      "b3768dc6cbd8fe42",
+      "3dea193f3529787d",
+      "48773c8e6ccce2e8",
+      "03e32bff81fedd68",
+      "8e1a7a10afe07a98",
+      "9569c5d1b379e204",
+      "4325c981d00fa113",
+      "ab03dce6f50bcfca"
+     ],
+     "top_symbols": [
+      "src/click/core.py::F",
+      "src/click/core.py::V",
+      "src/click/core.py::_HELP_OPTION_STORAGE_NAME",
+      "src/click/core.py::_complete_visible_commands",
+      "src/click/core.py::_check_nested_chain",
+      "src/click/core.py::_format_deprecated_label",
+      "src/click/core.py::_format_deprecated_suffix",
+      "src/click/core.py::batch",
+      "src/click/core.py::augment_usage_errors",
+      "src/click/core.py::iter_params_for_processing"
+     ]
+    }
+   },
+   "settings": {
+    "file_size": "last line of the last symbol"
+   }
+  },
+  "random": {
+   "mean": {
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "precision": 0.0,
+    "recall": 0.0
+   },
+   "mean_clean": {
+    "mrr": 0.0,
+    "ndcg": 0.0,
+    "precision": 0.0,
+    "recall": 0.0
+   },
+   "per_query": {
+    "click-0551bf5": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "92adef5369ffa187",
+      "31fd5e71c051bd8e",
+      "701ebb3600244451",
+      "46117928ee63614a",
+      "638ee1543c909efe",
+      "c81c287653f794ee",
+      "65d5a89cecddfee4",
+      "89c79b77dd4c7992",
+      "06ea0dfc75177340",
+      "ab9df703b72c4922"
+     ],
+     "top_symbols": [
+      "src/click/decorators.py::make_pass_decorator",
+      "src/click/exceptions.py::UsageError.__init__",
+      "src/click/core.py::Parameter.value_from_envvar",
+      "src/click/core.py::Command.collect_usage_pieces",
+      "src/click/core.py::Parameter.to_info_dict",
+      "src/click/core.py::Argument.get_error_hint",
+      "src/click/decorators.py::group",
+      "src/click/core.py::CommandCollection.__init__",
+      "src/click/shell_completion.py::BashComplete.source",
+      "src/click/types.py::File.convert"
+     ]
+    },
+    "click-32ae2ac": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "f656ad7997dd3586",
+      "5a22bba2f9399253",
+      "620399cc18cf5dca",
+      "544f8168c619da2e",
+      "444e7eab81d0a11d",
+      "008fbf0a18ea1d30",
+      "fbdc5906d966fe44",
+      "3f1f826ca1c0fbbe",
+      "1c915b87c8e0313d",
+      "82a69482bfebd21f"
+     ],
+     "top_symbols": [
+      "src/click/core.py::Parameter.__init__",
+      "src/click/decorators.py::pass_meta_key.decorator.new_func",
+      "src/click/types.py::IntRange._clamp",
+      "src/click/core.py::Group.format_commands",
+      "src/click/types.py::STRING",
+      "src/click/decorators.py::group",
+      "src/click/_winconsole.py::GetConsoleMode",
+      "src/click/_winconsole.py::_WindowsConsoleRawIOBase.__init__",
+      "src/click/testing.py::EchoingStdin",
+      "src/click/_compat.py::_AtomicFile.__init__"
+     ]
+    },
+    "click-3495fba": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "123aa45c8a7cc8ae",
+      "e37afe13932276b3",
+      "9c5fb51d7ba3edeb",
+      "ee4d0275e189ae82",
+      "9db50f63017d3332",
+      "153ebfdf92d70963",
+      "96d6aa07d0a1ad27",
+      "598f76d0c08f659b",
+      "ea91ba8b37cce935",
+      "67fb94e0b0ac567e"
+     ],
+     "top_symbols": [
+      "src/click/types.py::ParamType.to_info_dict",
+      "src/click/parser.py::_Argument.process",
+      "src/click/parser.py::_Argument",
+      "src/click/core.py::Command.to_info_dict",
+      "src/click/exceptions.py::_format_possibilities",
+      "src/click/utils.py::PacifyFlushWrapper.flush",
+      "src/click/_termui_impl.py::MaybeStripAnsi",
+      "src/click/types.py::_is_file_like",
+      "src/click/decorators.py::version_option.callback",
+      "src/click/_winconsole.py::_get_text_stdout"
+     ]
+    },
+    "click-7d05a59": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "88bb8add880a172c",
+      "3c6e4f9a109f9738",
+      "9745e0274804ffa2",
+      "ca5a6ac6445c454d",
+      "0346856417928a3e",
+      "05ed56aad13a46dd",
+      "af8bf1b9a694641a",
+      "3a0e22a0b9a008f8",
+      "afe290e9bcb1d508",
+      "97d377e186e89cf6"
+     ],
+     "top_symbols": [
+      "src/click/_winconsole.py::get_buffer",
+      "src/click/core.py::Context.__exit__",
+      "src/click/testing.py::Result.__init__",
+      "src/click/core.py::Argument",
+      "src/click/termui.py::_ansi_reset_all",
+      "src/click/decorators.py::argument.decorator",
+      "src/click/formatting.py::HelpFormatter.indent",
+      "src/click/_compat.py::_is_compatible_text_stream",
+      "src/click/globals.py::get_current_context",
+      "src/click/_termui_impl.py::_nullpager"
+     ]
+    },
+    "click-bec5928": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "3bcdd38b50adfcc1",
+      "b9b64bcfd5693557",
+      "edc791b7b0672b16",
+      "598f76d0c08f659b",
+      "3a0e22a0b9a008f8",
+      "557a1fb0a2c667f1",
+      "92a809e09516739e",
+      "2f00b2af04f8f35e",
+      "1bfc0fadc1331619",
+      "d986224497739ac9"
+     ],
+     "top_symbols": [
+      "src/click/exceptions.py::BadOptionUsage.__init__",
+      "src/click/_winconsole.py::GetLastError",
+      "src/click/_termui_impl.py::Editor",
+      "src/click/types.py::_is_file_like",
+      "src/click/_compat.py::_is_compatible_text_stream",
+      "src/click/_termui_impl.py::getchar",
+      "src/click/parser.py::__getattr__",
+      "src/click/utils.py::LazyFile.__init__",
+      "src/click/utils.py::_expand_args",
+      "src/click/core.py::_check_iter"
+     ]
+    },
+    "click-c6bf75f": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "e8975a5fbe2a2c3f",
+      "103c0284160c529a",
+      "44542637bfa73eb6",
+      "05ed56aad13a46dd",
+      "5e823c6b11c7b9c6",
+      "2c34a16d946a005c",
+      "f43ca8b62804f98a",
+      "8530cca95406bee0",
+      "92a809e09516739e",
+      "8ac1435b249762b3"
+     ],
+     "top_symbols": [
+      "src/click/types.py::File.shell_complete",
+      "src/click/_termui_impl.py::ProgressBar.__iter__",
+      "src/click/_winconsole.py::_WindowsConsoleWriter.write",
+      "src/click/decorators.py::argument.decorator",
+      "src/click/exceptions.py::NoSuchOption.format_message",
+      "src/click/shell_completion.py::CompletionItem",
+      "src/click/termui.py::prompt",
+      "src/click/core.py::Group.add_command",
+      "src/click/parser.py::__getattr__",
+      "src/click/exceptions.py::ClickException.show"
+     ]
+    },
+    "click-fc518e4": {
+     "metrics": {
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "top_chunks": [
+      "555c0be96f5976b1",
+      "22ba4eb191e19847",
+      "4a913a7a01772665",
+      "afe290e9bcb1d508",
+      "3107f8eb20436e7f",
+      "14cbf1a1e9386cd4",
+      "002700384bdca256",
+      "06dcc5707859e38e",
+      "35d974d1404dfb21",
+      "4184116db3a775dc"
+     ],
+     "top_symbols": [
+      "src/click/_compat.py::_find_binary_writer",
+      "src/click/_termui_impl.py::_tempfilepager",
+      "src/click/types.py::CompositeParamType.arity",
+      "src/click/globals.py::get_current_context",
+      "src/click/shell_completion.py::shell_complete",
+      "src/click/types.py::STRING",
+      "src/click/shell_completion.py::BashComplete._check_version",
+      "src/click/decorators.py::custom_version_option.show_version",
+      "src/click/_winconsole.py::EOF",
+      "src/click/shell_completion.py::get_completion_class"
+     ]
+    }
+   },
+   "settings": {
+    "seed": "euclidean-random-v1"
+   }
+  }
+ },
+ "record_schema": 1
+}

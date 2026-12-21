@@ -106,8 +106,10 @@ the code a patch needs.
   - Content-addressed chunk store: chunk id = SHA-256 of chunker version and text; each
     corpus version (a commit) maps to a list of chunk ids, so per-case parents share
     unchanged chunks.
-  - Embedding job with model id, dimension and normalization recorded. Default: a small
-    local CPU model, so a stranger can run it without an API key and CI can run it.
+  - Embedding job with model id, dimension and normalization recorded. One model in M2:
+    BAAI/bge-small-en-v1.5, a small local CPU model, so a stranger can run it without an
+    API key and CI can run it. The goal is a reproducible, correct baseline, not the best
+    retrieval score.
   - Lexical search: identifier-split text (camelCase, snake_case, dotted names, plus the
     original token), Postgres `simple` text-search configuration, OR query.
   - Run record: JSON with no timestamps or latencies, so two identical runs are
@@ -135,6 +137,19 @@ the code a patch needs.
   - Tagged v0.1 release, README quick start, a short public note on the result.
 - **Done when:** every miss on dev has a cause, a person agrees with the majority of a
   random sample of 10, and the experiment's grid has run once as registered.
+
+### Model comparison: Jina code (after Module 3)
+- **Goal:** decide whether a code-trained model is worth its cost, once the bge-small
+  baseline is reproducible and approximate search exists.
+- **Model:** jinaai/jina-embeddings-v2-base-code (768 dimensions) against bge-small.
+- **Control:** same chunker version and document template for both models, so differences
+  come from the model, not from chunk boundaries.
+- **Measure for each model:** recall@k, MRR, nDCG; ANN recall against exact search;
+  embedding generation time; truncation rate; index size; search latency.
+- **Needs:** embedding time and index size written to the timings file (never the run
+  record, which must stay byte-identical).
+- **Done when:** one report shows both models on the same cases with all measures above,
+  and the per-case differences are inspected, not only the means.
 
 ### Module 4: Claude Code diagnostics on Click → v0.2
 - **Goal:** score how Claude Code searches, with the same labels.
@@ -244,8 +259,10 @@ Questions to ask every time:
   rethink the taxonomy before Module 4.
 - **Gate B, after Module 6:** record for 2–4 weeks: stars, issues from strangers, requests to
   run it on someone's repo, inbound messages from teams. Default: three or more unsolicited
-  "can I run this on my repo" requests means continue toward a product; fewer means keep it
-  as a research and portfolio project and stop promoting.
+  "can I run this on my repo" requests means invest in it as a community open-source tool
+  (releases, docs, more datasets, outside contributors); fewer means keep it as a research
+  and portfolio project and stop promoting. There is no hosted service or paid tier in
+  either case.
 - **Gate C, any time:** if an agent vendor, eval platform or cloud provider ships
   ground-truth search diagnostics for a team's own repo, integrate with it instead.
 
