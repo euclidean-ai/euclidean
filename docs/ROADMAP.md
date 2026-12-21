@@ -8,7 +8,7 @@ Snapshot written 2026-12-20. Lines marked [VERIFY] may be out of date.
 - Use section 5 to choose the next task. A module starts only after the previous
   module's "Done when" conditions are met, unless the owner says otherwise.
 - At every checkpoint in section 8, run the reflection protocol and append the result to
-  `docs/LEARNING_LOG.md`.
+  the maintainer's private learning log (not part of the repository).
 - This file is guidance, not orders. If it conflicts with a direct instruction from the
   owner, follow the owner and note the conflict in the learning log.
 - When reality no longer matches this file, propose an edit to it. Do not quietly work
@@ -234,7 +234,7 @@ text-search parser's behavior before writing those rules.
 ## 8. Checkpoints and reflection protocol
 
 Run it at the end of every module, before any public post, and whenever a week passes
-without progress. Append to `docs/LEARNING_LOG.md`:
+without progress. Append to the maintainer's private learning log:
 
 ```
 ## Reflection: <module/checkpoint> (<date>)
