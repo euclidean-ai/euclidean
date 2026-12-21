@@ -1,15 +1,26 @@
 [project]
 name = "euclidean"
 version = "0.1.0"
-description = "Add your description here"
+description = "Diagnose why code search misses the code an AI coding agent needs"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
+    "fastembed>=0.9.1",
+    "numpy>=2.0",
     "pydantic>=2.14.2",
     "pyyaml>=6.0.3",
 ]
+
+[project.optional-dependencies]
+pg = [
+    "pgvector>=0.4",
+    "psycopg[binary]>=3.2",
+]
+
+[project.scripts]
+euclidean = "euclidean.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]
@@ -18,4 +29,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+]
+pgtest = [
+    "pgserver>=0.1.4",
 ]

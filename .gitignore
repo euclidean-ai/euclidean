@@ -41,3 +41,8 @@ htmlcov/
 # Private agent notes (local only)
 .agent/
 CLAUDE.local.md
+.claude/
+
+# Local agent skills and run outputs
+.agents/
+runs/

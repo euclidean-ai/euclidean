@@ -1,0 +1,90 @@
+proposed_by: agent first pass (proposals only; a person decides)
+proposed_on: '2026-12-17'
+proposals:
+- id: click-c5cced7
+  proposal: rejected
+  reason: pr_text query; PR text names the fix
+- id: click-70c673d
+  proposal: rejected
+  reason: pr_text query; PR text names the fix
+- id: click-c326df9
+  proposal: rejected
+  reason: pr_text query; PR text names the fix
+- id: click-19fd4d6
+  proposal: rejected
+  reason: duplicate query source issue 3043; click-b7e5fd4 is already reviewed with it
+- id: click-546f285
+  proposal: rejected
+  reason: duplicate query source issue 3121; keep click-c653ec8, which closes the issue
+- id: click-3a3e035
+  proposal: check
+  reason: issue 2745 is about default_map in callbacks; the fix splits multi-value defaults and may not match
+- id: click-b96c260
+  proposal: check
+  reason: issue 1026 is about editor paths; labels also include pager, _pipepager and _tempfilepager
+  tags: [easy_query]
+- id: click-9caedb9
+  proposal: check
+  reason: broad envvar and flag rework with 7 labels; labels may be wider than the query
+- id: click-0f71fe7
+  proposal: check
+  reason: mention-only link; looks like a match, confirm by hand
+- id: click-437e1e3
+  proposal: check
+  reason: mention-only link; looks like a match, confirm by hand
+- id: click-a09c1c6
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+  tags: [easy_query]
+- id: click-2468b70
+  proposal: reviewed
+  reason: closing issue; labels match the symptom (rebased 2026-12-20, _readline_prompt dropped as a module-level addition)
+  tags: [labels_rebased]
+- id: click-1241aba
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-8762c77
+  proposal: reviewed
+  reason: closing issue; labels match the symptom (rebased 2026-12-20, fileno folded into its class)
+  tags: [easy_query, labels_rebased]
+- id: click-c653ec8
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-d340b0c
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+  tags: [easy_query]
+- id: click-34723d1
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-1c20dc6
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-701b313
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-812b800
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-a1235aa
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-ac6a2ac
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-4fd2fea
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+  tags: [easy_query]
+- id: click-ffd43e9
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-1a4d8c1
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-afc86c7
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
+- id: click-61f8101
+  proposal: reviewed
+  reason: closing issue; labels match the symptom
