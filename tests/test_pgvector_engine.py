@@ -69,6 +69,24 @@ def test_split_tokens_find_camel_case_that_raw_text_misses(engine):
     assert [e.chunk_id for e, _ in split] == ["k1"]
 
 
+def test_limit_counts_symbols_not_chunks(engine):
+    pg, entries, keys, vectors = engine
+    twin = ("k1b", "src/a.py", "Command.main")
+    doc = document_text(twin[1], twin[2], "def main(self):\n    raise Abort()")
+    pg.load_version(COMMIT, entries + [Entry(*twin, 9, 11)])
+    pg.load_docs("header-v1", {twin: (doc, tokenize(doc))})
+    pg.load_embeddings(SPEC, "header-v1", [twin], normalize(HashEmbedder().passages([doc])))
+    query = normalize(HashEmbedder().queries(["main abort"]))[0]
+    full = pg.exact(SPEC, "header-v1", COMMIT, query, 4)
+    assert len({e.symbol_id for e, _ in full}) == 3
+    for k in (1, 2, 3):
+        got = pg.exact(SPEC, "header-v1", COMMIT, query, k)
+        assert len({e.symbol_id for e, _ in got}) == k
+        assert got == full[:len(got)]
+    ranked = pg.ts_rank("split", "header-v1", COMMIT, "main abort", tokenize("main abort"), 1)
+    assert len(ranked) == 2 and len({e.symbol_id for e, _ in ranked}) == 1
+
+
 def test_exact_refuses_a_table_with_a_vector_index(engine):
     pg = engine[0]
     pg.conn.execute("CREATE INDEX ON euclidean.emb_hash_test USING hnsw (embedding vector_cosine_ops)")

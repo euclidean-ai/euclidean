@@ -21,6 +21,15 @@ def _table(spec: ModelSpec) -> str:
     return f"{SCHEMA}.emb_{re.sub(r'[^a-z0-9]', '_', spec.name)}"
 
 
+def _until_k_symbols(ranked: list[tuple[Entry, float]], k: int) -> list[tuple[Entry, float]]:
+    seen: set[str] = set()
+    for i, (entry, _) in enumerate(ranked):
+        if entry.symbol_id not in seen and len(seen) == k:
+            return ranked[:i]
+        seen.add(entry.symbol_id)
+    return ranked
+
+
 class PgEngine:
     def __init__(self, dsn: str, statement_timeout_ms: int = 30000):
         try:
@@ -120,9 +129,9 @@ class PgEngine:
             FROM {SCHEMA}.entries e JOIN {_table(spec)} x
               ON x.chunk_id = e.chunk_id AND x.path = e.path AND x.symbol = e.symbol AND x.template = %s
             WHERE e.commit = %s
-            ORDER BY distance, e.chunk_id, e.path, e.start_line
-            LIMIT %s""", (np.asarray(query, dtype=np.float32), template, commit, k)).fetchall()
-        return self._rows(rows)
+            ORDER BY distance, e.chunk_id, e.path, e.start_line""",
+            (np.asarray(query, dtype=np.float32), template, commit)).fetchall()
+        return _until_k_symbols(self._rows(rows), k)
 
     def ts_rank(self, variant: str, template: str, commit: str, query_text: str, query_tokens: list[str],
                 k: int) -> list[tuple[Entry, float]]:
@@ -146,6 +155,6 @@ class PgEngine:
             FROM q, {SCHEMA}.entries e JOIN {SCHEMA}.docs d
               ON d.chunk_id = e.chunk_id AND d.path = e.path AND d.symbol = e.symbol AND d.template = %s
             WHERE e.commit = %s AND q.query IS NOT NULL AND d.{column} @@ q.query
-            ORDER BY score DESC, e.chunk_id, e.path, e.start_line
-            LIMIT %s""", (param, template, commit, k)).fetchall()
-        return self._rows(rows)
+            ORDER BY score DESC, e.chunk_id, e.path, e.start_line""",
+            (param, template, commit)).fetchall()
+        return _until_k_symbols(self._rows(rows), k)
