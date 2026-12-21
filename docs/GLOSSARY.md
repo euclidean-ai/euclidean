@@ -1,0 +1,17 @@
+# Glossary
+
+- **Case:** one query with its labels, fix commit and base commit.
+- **Label:** a symbol (`path::Qualified.name`) the fix changed, mapped to the base commit.
+  Labels come from fix commits, never from search results.
+- **Base commit:** the parent of the fix commit. The case is searched there.
+- **Dropped symbol:** a label the fix created at module level. It has no pre-fix chunk, so
+  it is not scored; the case is label-incomplete.
+- **Chunk:** a non-overlapping piece of one symbol's code. Stored once by content hash.
+- **Corpus version:** the list of chunks (with path, symbol, lines) for one commit.
+- **Hit:** a label among the top k results. **Miss:** a label not in the top k.
+- **Clean case:** a case whose query names no label symbol or label file.
+- **Method:** one way of ranking chunks (random, largest-file, BM25, exact vector, ts_rank).
+- **Engine:** where a method runs (python, numpy, pgvector).
+- **Method of record:** the method whose numbers describe what a pgvector setup does.
+  A **reference** method shows what a better tool would do.
+- **Run record:** the JSON output of a run, byte-identical when rerun with the same inputs.
