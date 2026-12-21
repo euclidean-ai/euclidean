@@ -86,6 +86,7 @@ class ExactPg:
     cache: EmbeddingCache
     engine: PgEngine
     k: int
+    default_commit: str
     name: str = field(init=False)
     last_scores: dict = field(default_factory=dict, init=False, repr=False)
 
@@ -98,7 +99,7 @@ class ExactPg:
                 "query": "ORDER BY embedding <=> q, chunk_id; no vector index", "template": self.cache.template}
 
     def rank(self, case: BenchmarkCase, entries: list[Entry]) -> list[Entry]:
-        rows = self.engine.exact(self.cache.spec, self.cache.template, case.base_commit,
+        rows = self.engine.exact(self.cache.spec, self.cache.template, case.base_commit or self.default_commit,
                                  self.cache.query_vector(case.query), self.k)
         self.last_scores[case.id] = [(e.chunk_id, 1.0 - d) for e, d in rows]
         return [e for e, _ in rows]
@@ -109,6 +110,7 @@ class TsRankPg:
     engine: PgEngine
     variant: str
     k: int
+    default_commit: str
     name: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -121,7 +123,7 @@ class TsRankPg:
                 "normalization": 0, "template": DOCUMENT_TEMPLATE}
 
     def rank(self, case: BenchmarkCase, entries: list[Entry]) -> list[Entry]:
-        rows = self.engine.ts_rank(self.variant, DOCUMENT_TEMPLATE, case.base_commit, case.query,
+        rows = self.engine.ts_rank(self.variant, DOCUMENT_TEMPLATE, case.base_commit or self.default_commit, case.query,
                                    tokenize(case.query), self.k)
         return [e for e, _ in rows]
 

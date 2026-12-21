@@ -143,7 +143,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             return 2
         pg = PgEngine(dsn)
         scored = manifest.scored_cases(split)
-        _prepare_pg(pg, store, sorted({c.base_commit for c in scored}), caches if "pgvector" in engines else [])
+        _prepare_pg(pg, store, sorted({c.base_commit or manifest.dataset.commit_sha for c in scored}), caches if "pgvector" in engines else [])
     methods = []
     for name in wanted:
         if name in BASELINES:
@@ -155,11 +155,11 @@ def cmd_run(args: argparse.Namespace) -> int:
                 if "numpy" in engines:
                     methods.append(ExactNumpy(cache))
                 if "pgvector" in engines:
-                    methods.append(ExactPg(cache, pg, args.k))
+                    methods.append(ExactPg(cache, pg, args.k, manifest.dataset.commit_sha))
         else:
-            methods.append(TsRankPg(pg, name.split(":", 1)[1], args.k))
+            methods.append(TsRankPg(pg, name.split(":", 1)[1], args.k, manifest.dataset.commit_sha))
     scored = manifest.scored_cases(split)
-    commits = sorted({c.base_commit for c in scored})
+    commits = sorted({c.base_commit or manifest.dataset.commit_sha for c in scored})
     engine_info: dict = {"python": {"python": platform.python_version()}}
     if "numpy" in engines and caches:
         engine_info["numpy"] = {"numpy": np.__version__}
