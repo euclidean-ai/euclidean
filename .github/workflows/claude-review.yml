@@ -1,0 +1,99 @@
+name: Claude answers PR reviews
+
+on:
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  respond:
+    if: >-
+      (
+        github.event_name == 'pull_request_review' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.review.user.login != 'claude[bot]' &&
+        (
+          github.event.review.user.login == 'chatgpt-codex-connector[bot]' ||
+          github.event.review.state == 'changes_requested' ||
+          contains(github.event.review.body, '@claude')
+        )
+      ) || (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        github.event.comment.user.login != 'claude[bot]' &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        contains(github.event.comment.body, '@claude')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - name: Stop for pull requests from forks
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          head_repo=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.repo.full_name // ""')
+          if [ "$head_repo" != "$REPO" ]; then
+            echo "::error::PR #$PR comes from another repository ($head_repo). Claude does not run on fork PRs."
+            exit 1
+          fi
+          echo "ref=$(gh api "repos/$REPO/pulls/$PR" --jq .head.ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.ref }}
+          fetch-depth: 20
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --extra pg --group pgtest
+      - uses: anthropics/claude-code-action@v1
+        env:
+          GIT_AUTHOR_NAME: ${{ github.repository_owner }}
+          GIT_AUTHOR_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
+          GIT_COMMITTER_NAME: ${{ github.repository_owner }}
+          GIT_COMMITTER_EMAIL: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "chatgpt-codex-connector[bot]"
+          prompt: |
+            You are answering review feedback on pull request #${{ github.event.pull_request.number || github.event.issue.number }}
+            in ${{ github.repository }}. The trigger was a ${{ github.event_name }} event.
+            Read AGENTS.md and SECURITY.md first and follow them.
+
+            1. Read the PR, its diff and all review threads that have no reply from claude[bot] yet:
+               gh pr view, gh pr diff, gh api repos/${{ github.repository }}/pulls/<n>/comments,
+               and the reviews (gh api repos/${{ github.repository }}/pulls/<n>/reviews).
+            2. For each new comment, check the claim against the code. Decide one of:
+               - VALID and worth changing: a real bug, a broken evaluation invariant from AGENTS.md,
+                 a security issue, data loss, or a clear improvement that is small and in the scope
+                 of this PR.
+               - NOT WORTH CHANGING: wrong, already handled, out of scope, or the cost is higher
+                 than the gain. Say why in one or two sentences.
+               - NEEDS THE OWNER: a product decision, a change to labels or review status, a change
+                 to an ADR, or a large change. Do not change code.
+            3. For VALID items: make the smallest correct fix on the PR branch and add or update a
+               test that fails without the fix. Do not add code comments that explain code. Then run:
+                 uv run pytest
+               Commit with a clear message that names the functions and files changed (one commit
+               per finding is fine), with no Co-Authored-By line, and `git push` to the PR branch
+               (it is checked out). Never force-push. Never edit .github/workflows, secrets,
+               data/click/manifest.yaml statuses or data/click/review_proposals.yaml.
+            4. Reply in each thread (gh api .../pulls/comments/<id>/replies) with the decision,
+               the reason, and the commit SHA if you changed code. For feedback that is not in a
+               thread, post one PR comment that lists each item and its decision.
+            5. Do not merge, approve, close, or change the PR title. Write in short, plain English.
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(uv run pytest:*)"
