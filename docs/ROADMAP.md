@@ -25,6 +25,10 @@ Snapshot written 2026-12-20. Lines marked [VERIFY] may be out of date.
 - Dataset `data/click/manifest.yaml`: 42 Click cases (10 reviewed, 27 candidate,
   5 rejected). A first review pass on the 27 candidates is recorded in
   `data/click/review_proposals.yaml` and waits for a person.
+- Module 2 (baselines and run record) is done: symbol chunks in a content-addressed store,
+  random and largest-file baselines, BM25, `ts_rank` raw and split, exact search in numpy
+  and pgvector with an agreement check, bge-small embeddings, byte-identical run records.
+- Next: M3a, approximate search on a pinned Postgres with a distractor corpus.
 
 ## 2. Thesis and positioning
 
@@ -97,7 +101,7 @@ the code a patch needs.
 
 ## 5. Roadmap
 
-### Module 2: baselines and run record (next)
+### Module 2: baselines and run record (done)
 - **Goal:** score every reviewed dev case with exact vector search and lexical search in
   pgvector, plus trivial baselines (random, largest-file-first), and write a run record.
 - **Deliverables:**
@@ -121,22 +125,48 @@ the code a patch needs.
   waits for Module 3: at this size pgvector's starting rule (lists ≈ rows/1000) gives about
   one list, which makes IVFFlat the same as exact search.
 
-### Module 3: pgvector 1.0 filtered recall, upgrade diff, miss attribution → v0.1
-- **Goal:** answer "did pgvector 1.0's default fix filtered search on code?" and give every
-  miss one primary cause.
+### Module 3: approximate search, filters, upgrade diff, miss attribution → v0.1
+Split into three short modules. Each runs on Postgres 17 with pgvector 0.8.7 and 1.0.0, both
+pinned by image digest (ADR 0006), in GitHub Actions service containers. A Docker Compose
+file with the same digests lets anyone rerun locally or in another CI system.
+
+#### M3a: approximate search on a pinned Postgres (next)
+- **Goal:** measure how much HNSW and IVFFlat lose against exact search, and against the
+  labels, on a corpus large enough for indexes to matter.
+- **Corpus:** Click plus 13 pinned Python distractor repos, about 99k chunks (ADR 0007).
+  Only Click is ever labeled. Unparseable files are skipped and recorded.
 - **Deliverables:**
-  - Pre-registered filtered experiment on 0.8.7 and 1.0.0 with a 100k+ chunk corpus (Click
-    plus never-relevant distractors), path and random-bucket filters, iterative scans off /
-    strict / relaxed, set explicitly in every cell.
-  - Upgrade diff: same corpus and queries on both versions; ranked-list, recall and
-    plan-node differences.
-  - HNSW and IVFFlat; for IVFFlat misses, log probed lists, the label's list and its
-    centroid rank.
-  - Deterministic miss attribution (section 6) with one suggested remedy per cause.
-  - Pull-request job: determinism snapshot, never a quality gate.
-  - Tagged v0.1 release, README quick start, a short public note on the result.
+  - Corpus build for distractors, with per-repo chunk counts and skipped files recorded.
+  - HNSW and IVFFlat index builds; approximate queries keep `ORDER BY distance LIMIT n`
+    (HNSW is used only with a LIMIT) and fetch extra rows until k distinct symbols, with
+    the fetch size recorded.
+  - A parameter grid committed before any run (`ef_search`, `m`, `ef_construction`,
+    `lists`, `probes`); no grid change after results are seen.
+  - Metrics: recall against exact search (chunk and symbol level), recall against labels,
+    rows returned; latency in the timings file, labeled "shared runner".
+  - A manual GitHub Actions workflow that runs the grid on both pinned images and uploads
+    run records and timings as artifacts.
+- **Done when:** the registered grid has run once on both images, run records are
+  byte-identical on rerun, and both images report the pinned pgvector version.
+
+#### M3b: filtered search and the 1.0 upgrade diff
+- Path and random-bucket filters at 50%, 10% and 1% selectivity; `hnsw.iterative_scan`
+  set explicitly to off, strict_order or relaxed_order in every cell; underfill counted.
+- Upgrade diff: same corpus and queries on 0.8.7 and 1.0.0; ranked-list, recall and
+  plan-node differences. For IVFFlat misses, the probed lists, the label's list and its
+  centroid rank.
+- **Done when:** the registered filter grid has run on both images and the diff report
+  lists every case whose results changed.
+
+#### M3c: miss attribution → v0.1
+- Deterministic cause for every miss (section 6), with evidence and one suggested remedy.
+- Optional graded labels for reviewed cases: the fix site counts 2, supporting context
+  (symptom site, callers) counts 1, labeled by a person before seeing results; nDCG uses
+  the grades, recall keeps binary labels.
+- Pull-request job: determinism snapshot, never a quality gate. Tagged v0.1 release, README
+  quick start, a short public note on the result.
 - **Done when:** every miss on dev has a cause, a person agrees with the majority of a
-  random sample of 10, and the experiment's grid has run once as registered.
+  random sample of 10, and v0.1 is tagged.
 
 ### Model comparison: Jina code (after Module 3)
 - **Goal:** decide whether a code-trained model is worth its cost, once the bge-small
@@ -173,6 +203,8 @@ the code a patch needs.
   messages as queries, labels at the parent), a local review command that writes human
   decisions, and import of one external dataset (ContextBench or LocBench) for size and
   comparability. Per-case parent commits reuse the content-addressed chunk store.
+  A language-agnostic chunker (tree-sitter) so polyglot repositories work, as a new
+  chunker version next to `symbol-v1`.
 - **Done when:** one outside repo and one external dataset run through Modules 2–4
   unchanged.
 

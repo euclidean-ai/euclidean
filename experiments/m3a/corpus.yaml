@@ -1,0 +1,47 @@
+schema_version: 1
+chunker: symbol-v1
+python: "3.10"
+exclude:
+- "**/tests/**"
+- "**/test/**"
+- "**/_vendor/**"
+distractors:
+- repo_url: https://github.com/pallets/flask.git
+  commit_sha: 49943b5a94413a530761350f04e896f76e8d620e
+  paths: [src/flask]
+- repo_url: https://github.com/pallets/werkzeug.git
+  commit_sha: 44be63c264ad63ac36fff2d8610086a609c629a8
+  paths: [src/werkzeug]
+- repo_url: https://github.com/pallets/jinja.git
+  commit_sha: b09c8735acaa4c2672efd24a254c417c161c0ded
+  paths: [src/jinja2]
+- repo_url: https://github.com/psf/requests.git
+  commit_sha: 76dfda3dbbe33933fa68700320ad889a3b97aa6a
+  paths: [src/requests]
+- repo_url: https://github.com/encode/httpx.git
+  commit_sha: e347fb5e93b91f7cf63a575f595f33db8d90fe20
+  paths: [httpx]
+- repo_url: https://github.com/Textualize/rich.git
+  commit_sha: 7d1483398facc2a90e7dd247cf5a355980fb2d97
+  paths: [rich]
+- repo_url: https://github.com/fastapi/typer.git
+  commit_sha: 22c3b597b15ea3d154108adaff709ac3de299fcb
+  paths: [typer]
+- repo_url: https://github.com/pypa/pip.git
+  commit_sha: 4a58567566995695d5b3ca5c7699316cc92a30c0
+  paths: [src/pip]
+- repo_url: https://github.com/django/django.git
+  commit_sha: bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5
+  paths: [django]
+- repo_url: https://github.com/sqlalchemy/sqlalchemy.git
+  commit_sha: ee6b3f96209770b7f491e0d87604255829d666c9
+  paths: [lib/sqlalchemy]
+- repo_url: https://github.com/sympy/sympy.git
+  commit_sha: 09cb5a9cbb45dea58450225177a07240c3d906e2
+  paths: [sympy]
+- repo_url: https://github.com/python/cpython.git
+  commit_sha: acb4dc12b6df8615af7b43120ef601e04072f7d2
+  paths: [Lib]
+- repo_url: https://github.com/pandas-dev/pandas.git
+  commit_sha: 618119b7d00fe2c4e6252c4fe4950bddf5eed6c7
+  paths: [pandas]
