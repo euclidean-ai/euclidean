@@ -16,6 +16,8 @@ from euclidean.corpus.document import DOCUMENT_TEMPLATE
 from euclidean.corpus.store import ChunkStore, Entry, StoreError, build_version
 from euclidean.dataset.gitrepo import GitRepo
 from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Split, load_manifest
+from euclidean.diagnose.attribution import build_attribution
+from euclidean.diagnose.attribution import render_markdown as render_attribution
 from euclidean.embed import MODELS, EmbeddingCache, EmbeddingError, make_embedder
 from euclidean.engines.pg import PgEngine, PgError
 from euclidean.experiments.ann import GridError, load_grid, run_ann_grid
@@ -305,6 +307,33 @@ def cmd_ann_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_attribute(args: argparse.Namespace) -> int:
+    split = Split(args.split)
+    if split is Split.HELDOUT and not args.allow_heldout:
+        print("refusing to attribute heldout misses without --allow-heldout", file=sys.stderr)
+        return 2
+    if not args.model and not args.grid_record:
+        print("attribute needs --model, --grid-record or both", file=sys.stderr)
+        return 2
+    manifest_bytes = Path(args.manifest).read_bytes()
+    manifest = load_manifest(args.manifest)
+    store = ChunkStore(args.store)
+    cache = EmbeddingCache(store.root, MODELS[args.model]) if args.model else None
+    records = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.grid_record or []]
+    attribution = build_attribution(manifest, manifest_bytes, store, cache, split, args.k, records)
+    text = dumps_record(attribution)
+    report = render_attribution(attribution)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+        print(f"attribution record {args.out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
+    if args.markdown:
+        Path(args.markdown).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.markdown).write_text(report, encoding="utf-8", newline="\n")
+    print(report)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="euclidean")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -355,6 +384,17 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--out")
     g.add_argument("--json")
     g.set_defaults(func=cmd_ann_diff)
+    t = sub.add_parser("attribute")
+    t.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    t.add_argument("--store", default=DEFAULT_STORE)
+    t.add_argument("--model", choices=sorted(MODELS))
+    t.add_argument("--grid-record", action="append")
+    t.add_argument("--split", choices=[s.value for s in Split], default=Split.DEV.value)
+    t.add_argument("--allow-heldout", action="store_true")
+    t.add_argument("--k", type=int, default=10)
+    t.add_argument("--out")
+    t.add_argument("--markdown")
+    t.set_defaults(func=cmd_attribute)
     r = sub.add_parser("run")
     r.add_argument("--manifest", default=DEFAULT_MANIFEST)
     r.add_argument("--store", default=DEFAULT_STORE)

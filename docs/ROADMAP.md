@@ -161,8 +161,10 @@ file with the same digests lets anyone rerun locally or in another CI system.
 - **Done when:** the registered filter grid has run on both images and the diff report
   lists every case whose results changed.
 
-#### M3c: miss attribution → v0.1
+#### M3c: miss attribution → v0.1 (attribution built; graded labels and v0.1 pending)
 - Deterministic cause for every miss (section 6), with evidence and one suggested remedy.
+  Built: `euclidean attribute` (ADR 0010), with relevance and approximate misses reported
+  separately; ADR 0010 lists the taxonomy signals not covered yet.
 - Optional graded labels for reviewed cases: the fix site counts 2, supporting context
   (symptom site, callers) counts 1, labeled by a person before seeing results; nDCG uses
   the grades, recall keeps binary labels.
@@ -247,6 +249,10 @@ file with the same digests lets anyone rerun locally or in another CI system.
 7. **Near miss:** the label ranks between k+1 and 2k.
 8. **Label suspect:** retrieved items look relevant to a person but are not labeled.
    Flag for review; do not count as a system failure.
+
+ADR 0010 maps these rules to what is implemented: 1 (missing chunk only), 2, 3 (underfill
+only), 4, 5 (truncation only), 6 (lexical win only), 7; vocabulary gap and label suspect
+both land in `unexplained` for a person to decide.
 
 Lexical misses get their own causes, chiefly identifier tokenization; check the Postgres
 text-search parser's behavior before writing those rules.
