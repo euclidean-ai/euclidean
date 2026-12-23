@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 
 import numpy as np
@@ -15,6 +16,24 @@ ANN_INDEX = "ann_corpus_idx"
 INDEX_PARAMS = {"hnsw": ("ef_construction", "m"), "ivfflat": ("lists",)}
 QUERY_SETTING = {"hnsw": "hnsw.ef_search", "ivfflat": "ivfflat.probes"}
 ITERATIVE_MODES = {"hnsw": ("off", "strict_order", "relaxed_order"), "ivfflat": ("off", "relaxed_order")}
+SCAN_SETTINGS = {"hnsw": ("hnsw.ef_search", "hnsw.iterative_scan", "hnsw.max_scan_tuples",
+                          "hnsw.scan_mem_multiplier"),
+                 "ivfflat": ("ivfflat.probes", "ivfflat.iterative_scan", "ivfflat.max_probes")}
+FILTER_KINDS = ("none", "target", "bucket")
+
+
+def bucket_of(document_id: str) -> int:
+    return int(hashlib.sha256(document_id.encode("utf-8")).hexdigest()[:8], 16) % 100
+
+
+def filter_sql(kind: str, percent: int | None) -> str:
+    if kind == "none":
+        return ""
+    if kind == "target":
+        return "WHERE source = 'target'"
+    if kind == "bucket" and percent is not None and 1 <= int(percent) <= 99:
+        return f"WHERE bucket < {int(percent)}"
+    raise PgError(f"unknown filter {kind!r} with percent {percent!r}")
 _VECTOR_INDEX = re.compile(r"\busing\s+(hnsw|ivfflat)\b", re.I)
 
 
@@ -168,16 +187,23 @@ class PgEngine:
         raw = self.conn.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'").fetchone()[0]
         return tuple(int(x) for x in raw.split("."))
 
-    def load_ann_corpus(self, dim: int, rows: list[tuple[Entry, np.ndarray]]) -> int:
+    def load_ann_corpus(self, dim: int, rows: list[tuple[Entry, np.ndarray]], target_paths: frozenset[str] = frozenset(),
+                        buckets: list[int] | None = None) -> int:
+        if buckets is not None and len(buckets) != len(rows):
+            raise PgError(f"{len(buckets)} buckets for {len(rows)} rows")
         self.conn.execute(f"DROP TABLE IF EXISTS {ANN_TABLE}")
         self.conn.execute(f"""CREATE TABLE {ANN_TABLE} (
             chunk_id text NOT NULL, path text NOT NULL, symbol text NOT NULL,
-            start_line int NOT NULL, end_line int NOT NULL, embedding vector({int(dim)}) NOT NULL)""")
-        with self.conn.cursor().copy(f"""COPY {ANN_TABLE} (chunk_id, path, symbol, start_line, end_line, embedding)
+            start_line int NOT NULL, end_line int NOT NULL, source text NOT NULL, bucket int NOT NULL,
+            embedding vector({int(dim)}) NOT NULL)""")
+        with self.conn.cursor().copy(f"""COPY {ANN_TABLE}
+                (chunk_id, path, symbol, start_line, end_line, source, bucket, embedding)
                 FROM STDIN WITH (FORMAT BINARY)""") as cp:
-            cp.set_types(["text", "text", "text", "int4", "int4", "vector"])
-            for e, vec in rows:
-                cp.write_row((e.chunk_id, e.path, e.symbol, e.start, e.end, np.asarray(vec, dtype=np.float32)))
+            cp.set_types(["text", "text", "text", "int4", "int4", "text", "int4", "vector"])
+            for i, (e, vec) in enumerate(rows):
+                source = "target" if e.path in target_paths else "distractor"
+                cp.write_row((e.chunk_id, e.path, e.symbol, e.start, e.end, source,
+                              buckets[i] if buckets is not None else 0, np.asarray(vec, dtype=np.float32)))
         self.conn.execute(f"ANALYZE {ANN_TABLE}")
         return len(rows)
 
@@ -192,40 +218,55 @@ class PgEngine:
         self.conn.execute(f"CREATE INDEX {ANN_INDEX} ON {ANN_TABLE} USING {kind} (embedding vector_cosine_ops) "
                           f"WITH ({options})")
 
+    def supports_iterative_scan(self) -> bool:
+        return self.pgvector_version() >= (0, 8, 0)
+
     def _ann_settings(self, kind: str, value: int, iterative: str | None) -> None:
         self.conn.execute(f"SET LOCAL {QUERY_SETTING[kind]} = {int(value)}")
         self.conn.execute("SET LOCAL enable_seqscan = off")
         if iterative is not None:
             if iterative not in ITERATIVE_MODES[kind]:
                 raise PgError(f"{kind} does not support iterative scan mode {iterative!r}")
-            if self.pgvector_version() >= (0, 8, 0):
+            if self.supports_iterative_scan():
                 self.conn.execute(f"SET LOCAL {kind}.iterative_scan = {iterative}")
+            elif iterative != "off":
+                raise PgError(f"iterative scan mode {iterative!r} needs pgvector >= 0.8.0")
+
+    def effective_settings(self, kind: str, value: int, iterative: str | None) -> dict[str, str | None]:
+        with self.conn.transaction():
+            self._ann_settings(kind, value, iterative)
+            return {name: self.conn.execute("SELECT current_setting(%s, true)", (name,)).fetchone()[0]
+                    for name in SCAN_SETTINGS[kind]}
 
     def ann_query(self, kind: str, value: int, query: np.ndarray, limit: int,
-                  iterative: str | None = "off") -> list[tuple[Entry, float]]:
+                  iterative: str | None = "off", where: str = "") -> list[tuple[Entry, float]]:
         q = np.asarray(query, dtype=np.float32)
         with self.conn.transaction():
             self._ann_settings(kind, value, iterative)
             rows = self.conn.execute(f"""
                 SELECT chunk_id, path, symbol, start_line, end_line, embedding <=> %s AS distance
-                FROM {ANN_TABLE} ORDER BY embedding <=> %s LIMIT %s""", (q, q, int(limit))).fetchall()
+                FROM {ANN_TABLE} {where} ORDER BY embedding <=> %s LIMIT %s""", (q, q, int(limit))).fetchall()
         ranked = self._rows(rows)
         return sorted(ranked, key=lambda r: (round(r[1], 6), r[0].chunk_id, r[0].path, r[0].start))
 
-    def ann_plan_uses_index(self, kind: str, value: int, query: np.ndarray, limit: int,
-                            iterative: str | None = "off") -> bool:
+    def ann_plan(self, kind: str, value: int, query: np.ndarray, limit: int, iterative: str | None = "off",
+                 where: str = "") -> str:
         q = np.asarray(query, dtype=np.float32)
         with self.conn.transaction():
             self._ann_settings(kind, value, iterative)
-            plan = " ".join(r[0] for r in self.conn.execute(
-                f"EXPLAIN SELECT chunk_id FROM {ANN_TABLE} ORDER BY embedding <=> %s LIMIT %s", (q, int(limit))))
-        return ANN_INDEX in plan
+            return " | ".join(r[0].strip() for r in self.conn.execute(
+                f"EXPLAIN (COSTS OFF) SELECT chunk_id FROM {ANN_TABLE} {where} ORDER BY embedding <=> %s LIMIT %s",
+                (q, int(limit))))
+
+    def ann_plan_uses_index(self, kind: str, value: int, query: np.ndarray, limit: int,
+                            iterative: str | None = "off", where: str = "") -> bool:
+        return ANN_INDEX in self.ann_plan(kind, value, query, limit, iterative, where)
 
     def ann_search(self, kind: str, value: int, query: np.ndarray, k: int, multiplier: int, max_multiplier: int,
-                   iterative: str | None = "off") -> tuple[list[tuple[Entry, float]], int]:
+                   iterative: str | None = "off", where: str = "") -> tuple[list[tuple[Entry, float]], int]:
         limit = k * multiplier
         while True:
-            rows = self.ann_query(kind, value, query, limit, iterative)
+            rows = self.ann_query(kind, value, query, limit, iterative, where)
             symbols = {e.symbol_id for e, _ in rows}
             if len(symbols) >= k or len(rows) < limit or limit >= k * max_multiplier:
                 return _until_k_symbols(rows, k), limit

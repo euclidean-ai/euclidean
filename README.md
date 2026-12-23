@@ -120,6 +120,19 @@ Index builds are not deterministic, so each setting is rebuilt several times and
 as mean and min–max. The same grid runs in GitHub Actions through the manual
 `M3a approximate search grid` workflow.
 
+### Filtered search and the upgrade diff (Module 3b)
+
+`euclidean filtered-grid` runs the same corpus with filters (only Click's files, or random
+buckets keeping 50%, 10% or 1% of rows) and each iterative-scan mode, recording effective
+settings, underfill and query plans. `euclidean ann-diff` compares two run records from the
+same grid on different pgvector versions:
+
+```
+uv run euclidean filtered-grid --image pgvector-0.8.7 --dsn ... --out runs/m3b-0.8.7.json
+uv run euclidean filtered-grid --image pgvector-1.0.0 --dsn ... --out runs/m3b-1.0.0.json
+uv run euclidean ann-diff runs/m3b-0.8.7.json runs/m3b-1.0.0.json --out runs/m3b-diff.md
+```
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's

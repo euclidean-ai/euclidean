@@ -130,7 +130,7 @@ Split into three short modules. Each runs on Postgres 17 with pgvector 0.8.7 and
 pinned by image digest (ADR 0006), in GitHub Actions service containers. A Docker Compose
 file with the same digests lets anyone rerun locally or in another CI system.
 
-#### M3a: approximate search on a pinned Postgres (next)
+#### M3a: approximate search on a pinned Postgres (built; first grid run 2026-12-23)
 - **Goal:** measure how much HNSW and IVFFlat lose against exact search, and against the
   labels, on a corpus large enough for indexes to matter.
 - **Corpus:** Click plus 13 pinned Python distractor repos, about 99k chunks (ADR 0007).
@@ -150,12 +150,14 @@ file with the same digests lets anyone rerun locally or in another CI system.
   pinned pgvector version, the exact reference is byte-identical on rerun, and approximate
   results are reported as mean and min–max across repeated builds (ADR 0008).
 
-#### M3b: filtered search and the 1.0 upgrade diff
+#### M3b: filtered search and the 1.0 upgrade diff (built, waiting for its first run)
 - Path and random-bucket filters at 50%, 10% and 1% selectivity; `hnsw.iterative_scan`
   set explicitly to off, strict_order or relaxed_order in every cell; underfill counted.
 - Upgrade diff: same corpus and queries on 0.8.7 and 1.0.0; ranked-list, recall and
   plan-node differences. For IVFFlat misses, the probed lists, the label's list and its
   centroid rank.
+- Built: `euclidean filtered-grid`, `euclidean ann-diff`, `experiments/m3b/grid.yaml`, and
+  the manual workflow `M3b filtered search grid and upgrade diff` (ADR 0009).
 - **Done when:** the registered filter grid has run on both images and the diff report
   lists every case whose results changed.
 

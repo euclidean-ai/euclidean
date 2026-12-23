@@ -19,6 +19,8 @@ from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Sp
 from euclidean.embed import MODELS, EmbeddingCache, EmbeddingError, make_embedder
 from euclidean.engines.pg import PgEngine, PgError
 from euclidean.experiments.ann import GridError, load_grid, run_ann_grid
+from euclidean.experiments.diff import DiffError, diff_records, render_markdown
+from euclidean.experiments.filtered import load_filtered_grid, run_filtered_grid
 from euclidean.run import build_record, dumps_record
 from euclidean.search.baselines import BASELINES
 from euclidean.search.methods import (BM25Method, ExactNumpy, ExactPg, TsRankPg, entry_document,
@@ -252,6 +254,57 @@ def cmd_ann_grid(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_filtered_grid(args: argparse.Namespace) -> int:
+    grid, grid_sha = load_filtered_grid(args.grid)
+    spec = load_distractor_spec(args.distractors)
+    manifest_bytes = Path(args.manifest).read_bytes()
+    manifest = load_manifest(args.manifest)
+    store = ChunkStore(args.store)
+    info = distractor_summary(store, spec.key)
+    dsn = args.dsn or os.environ.get("EUCLIDEAN_DSN")
+    if not dsn:
+        print("filtered-grid needs --dsn or EUCLIDEAN_DSN", file=sys.stderr)
+        return 2
+    pg = PgEngine(dsn, statement_timeout_ms=args.statement_timeout_ms)
+    try:
+        record, timings = run_filtered_grid(manifest, manifest_bytes, store, spec.key, info,
+                                            EmbeddingCache(store.root, MODELS[grid.model]), pg, grid, grid_sha,
+                                            args.image)
+    finally:
+        pg.close()
+    text = dumps_record(record)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    for key, cell in record["cells"].items():
+        s = cell["summary"]["ann_recall_symbols"]
+        print(f"{key:<72} ann_recall {s['mean']:.3f} [{s['min']:.3f}-{s['max']:.3f}]  "
+              f"underfilled {cell['underfilled_cases']}")
+    if record["unsupported_cells"]:
+        print(f"unsupported on this pgvector: {len(record['unsupported_cells'])} cells")
+    print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
+    if args.timings:
+        conditions = {"platform": platform.platform(), "engine": record["engine"], "image": args.image,
+                      "note": "shared runner unless stated; wall time per query and per index build"}
+        Path(args.timings).write_text(json.dumps({"conditions": conditions, **timings}, indent=1, sort_keys=True)
+                                      + "\n", encoding="utf-8")
+    return 0
+
+
+def cmd_ann_diff(args: argparse.Namespace) -> int:
+    a = json.loads(Path(args.a).read_text(encoding="utf-8"))
+    b = json.loads(Path(args.b).read_text(encoding="utf-8"))
+    diff = diff_records(a, b, args.metric)
+    text = render_markdown(diff)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+    if args.json:
+        Path(args.json).write_text(json.dumps(diff, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="euclidean")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -284,6 +337,24 @@ def parser() -> argparse.ArgumentParser:
     a.add_argument("--out", required=True)
     a.add_argument("--timings")
     a.set_defaults(func=cmd_ann_grid)
+    f = sub.add_parser("filtered-grid")
+    f.add_argument("--grid", default="experiments/m3b/grid.yaml")
+    f.add_argument("--distractors", default="experiments/m3a/corpus.yaml")
+    f.add_argument("--image", required=True)
+    f.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    f.add_argument("--store", default=DEFAULT_STORE)
+    f.add_argument("--dsn")
+    f.add_argument("--statement-timeout-ms", type=int, default=600000)
+    f.add_argument("--out", required=True)
+    f.add_argument("--timings")
+    f.set_defaults(func=cmd_filtered_grid)
+    g = sub.add_parser("ann-diff")
+    g.add_argument("a")
+    g.add_argument("b")
+    g.add_argument("--metric", default="ann_recall_symbols")
+    g.add_argument("--out")
+    g.add_argument("--json")
+    g.set_defaults(func=cmd_ann_diff)
     r = sub.add_parser("run")
     r.add_argument("--manifest", default=DEFAULT_MANIFEST)
     r.add_argument("--store", default=DEFAULT_STORE)
@@ -304,7 +375,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.func(args)
-    except (ManifestError, StoreError, EmbeddingError, PgError, DistractorError, GridError, ValueError) as exc:
+    except (ManifestError, StoreError, EmbeddingError, PgError, DistractorError, GridError, DiffError,
+            ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
