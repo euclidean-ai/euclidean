@@ -49,6 +49,11 @@ def test_setting_key_overlap_and_spread():
     assert spread([0.5, 1.0, 0.75]) == {"mean": 0.75, "min": 0.5, "max": 1.0}
 
 
+def test_overlap_ignores_repeated_ids():
+    assert overlap(["a", "a", "b"], ["a", "a", "b"]) == 1.0
+    assert overlap(["a", "b"], ["a", "a", "b", "c"]) == pytest.approx(2 / 3)
+
+
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
                           check=True, capture_output=True, text=True).stdout.strip()

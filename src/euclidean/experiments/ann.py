@@ -96,7 +96,8 @@ def setting_key(build: IndexBuild, value: int) -> str:
 
 
 def overlap(found: list[str], reference: list[str]) -> float:
-    return len(set(found) & set(reference)) / len(reference) if reference else 1.0
+    wanted = set(reference)
+    return len(set(found) & wanted) / len(wanted) if wanted else 1.0
 
 
 def spread(values: list[float]) -> dict[str, float]:
