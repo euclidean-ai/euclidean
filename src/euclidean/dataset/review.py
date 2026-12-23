@@ -109,10 +109,11 @@ def review_at_terminal(data: dict, reviewer: str, on: str, ask: Callable[[str], 
         say(describe(case))
         while True:
             choice = ask(PROMPT).strip().lower()
+            before = copy.deepcopy(case)
             if choice == "a":
                 case["status"] = "reviewed"
                 _note(case, f"REVIEW {on} by {reviewer}: reviewed at the terminal")
-                out.reviewed.append(case["id"])
+                bucket = out.reviewed
             elif choice == "r":
                 reason = ask("reason > ").strip()
                 if len(reason) < MIN_REASON_CHARS:
@@ -120,7 +121,7 @@ def review_at_terminal(data: dict, reviewer: str, on: str, ask: Callable[[str], 
                     continue
                 case["status"] = "rejected"
                 _note(case, f"REVIEW {on} by {reviewer}: rejected: {reason}")
-                out.rejected.append(case["id"])
+                bucket = out.rejected
             elif choice == "w":
                 text = ask("symptom-only query (one line) > ").strip()
                 if len(text) < MIN_QUERY_CHARS:
@@ -129,10 +130,7 @@ def review_at_terminal(data: dict, reviewer: str, on: str, ask: Callable[[str], 
                 _note(case, f"REVIEW {on} by {reviewer}: query rewritten "
                             f"(was {case['query_source']} from {case['source_ref']})")
                 case["query"], case["query_source"] = text, QuerySource.AUTHOR_REWRITE.value
-                out.rewritten.append(case["id"])
-                save(data)
-                say(describe(case))
-                continue
+                bucket = out.rewritten
             elif choice == "s":
                 out.skipped.append(case["id"])
                 break
@@ -142,6 +140,16 @@ def review_at_terminal(data: dict, reviewer: str, on: str, ask: Callable[[str], 
             else:
                 say("type a, r, w, s or q")
                 continue
-            save(data)
+            try:
+                save(data)
+            except ValueError as error:
+                case.clear()
+                case.update(before)
+                say(f"not saved: {error}")
+                continue
+            bucket.append(case["id"])
+            if choice == "w":
+                say(describe(case))
+                continue
             break
     return out

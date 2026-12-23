@@ -5,6 +5,7 @@ import json
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -228,8 +229,15 @@ def mine_cases(repo: GitRepo, spec: MineSpec, queries: GitHubQueries | CommitMes
     return result
 
 
+def strip_credentials(url: str) -> str:
+    parts = urllib.parse.urlsplit(url)
+    if not parts.scheme or "@" not in parts.netloc:
+        return url
+    return urllib.parse.urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[1]))
+
+
 def dataset_entry(spec: MineSpec, repo_url: str, pin: str) -> dict:
-    return {"name": spec.name, "repo_url": repo_url, "commit_sha": pin, "corpus_globs": list(spec.corpus_globs),
+    return {"name": spec.name, "repo_url": strip_credentials(repo_url), "commit_sha": pin, "corpus_globs": list(spec.corpus_globs),
             "heldout_fraction": spec.heldout_fraction}
 
 
