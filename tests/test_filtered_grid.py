@@ -74,6 +74,7 @@ def test_filtered_run_records_cells_plans_and_selectivity(filtered):
     bucket = cells["ivfflat lists=2 probes=2 filter=bucket<50 iterative=default"]
     assert "recall" not in bucket["summary"]
     assert all(any("ann_corpus_idx" in p for p in c["plans"]) for c in cells.values())
+    assert record["plan_misses"] == []
     (selectivity,) = record["corpus"]["selectivity"].values()
     assert selectivity["none"] == 1.0 and selectivity["target"] == pytest.approx(3 / 43, abs=1e-6)
     assert timings["builds_ms"] and timings["queries_ms"]

@@ -320,7 +320,11 @@ def cmd_attribute(args: argparse.Namespace) -> int:
     store = ChunkStore(args.store)
     cache = EmbeddingCache(store.root, MODELS[args.model]) if args.model else None
     records = [json.loads(Path(p).read_text(encoding="utf-8")) for p in args.grid_record or []]
-    attribution = build_attribution(manifest, manifest_bytes, store, cache, split, args.k, records)
+    try:
+        attribution = build_attribution(manifest, manifest_bytes, store, cache, split, args.k, records)
+    except ValueError as exc:
+        print(f"attribute: {exc}", file=sys.stderr)
+        return 2
     text = dumps_record(attribution)
     report = render_attribution(attribution)
     if args.out:

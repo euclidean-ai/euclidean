@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import statistics
 
 from euclidean.corpus.store import ChunkStore
 from euclidean.dataset.manifest import Manifest, Split
 from euclidean.embed import EmbeddingCache
-from euclidean.engines.pg import ANN_INDEX
 from euclidean.eval.metrics import dedupe_ranked
 from euclidean.run import RECORD_SCHEMA, identifier_overlap
 from euclidean.search.methods import BM25Method, entry_document_id, numpy_exact
@@ -99,10 +99,17 @@ def _settings(record: dict) -> dict[str, dict]:
     raise ValueError(f"expected an ann-grid or filtered-grid record, got {record.get('kind')!r}")
 
 
-def _plan_missed(record: dict, key: str, cell: dict) -> bool:
-    if record["kind"] == "ann-grid":
-        return any(p.startswith(f"{key} at ") for p in record.get("plan_misses", []))
-    return any(ANN_INDEX not in plan for plan in cell.get("plans", []))
+def _plan_missed_builds(record: dict, key: str, case_id: str) -> set[int]:
+    prefix = f"{key} at {record['cases'][case_id]['base_commit'][:7]} build "
+    return {int(p[len(prefix):]) - 1 for p in record.get("plan_misses", []) if p.startswith(prefix)}
+
+
+def _exact_metrics(record: dict, key: str, case_id: str) -> dict | None:
+    exact = record["exact"].get(case_id, {})
+    if record["kind"] == "filtered-grid":
+        match = re.search(r" filter=(.*) iterative=", key)
+        exact = exact.get(match.group(1), {}) if match else {}
+    return exact.get("metrics")
 
 
 def attribute_approximate(record: dict) -> dict:
@@ -126,8 +133,7 @@ def attribute_approximate(record: dict) -> dict:
                 "rows": [b["rows"] for b in per_build],
                 "fetch": [b["fetch"] for b in per_build],
             }
-            exact = record["exact"].get(case_id, {})
-            exact_metrics = exact.get("metrics") if "metrics" in exact else None
+            exact_metrics = _exact_metrics(record, key, case_id)
             if exact_metrics and "recall" in per_build[0]["metrics"]:
                 evidence["label_recall_exact"] = exact_metrics["recall"]
                 evidence["label_recall_approximate"] = round(
@@ -136,7 +142,9 @@ def attribute_approximate(record: dict) -> dict:
                 unstable.append({"setting": key, "case": case_id, "evidence": evidence})
                 continue
             matched = []
-            if _plan_missed(record, key, cell):
+            missed_builds = {i for i, b in enumerate(builds) if case_id in b
+                             and b[case_id]["metrics"]["ann_recall_symbols"] < 1.0}
+            if missed_builds & _plan_missed_builds(record, key, case_id):
                 matched.append("plan")
             if evidence["underfilled_builds"] >= majority:
                 matched.append("filter")
@@ -152,8 +160,20 @@ def attribute_approximate(record: dict) -> dict:
     }
 
 
+def _check_grid_records(manifest_bytes: bytes, split: Split, k: int, grid_records: list[dict]) -> None:
+    sha = hashlib.sha256(manifest_bytes).hexdigest()
+    for record in grid_records:
+        dataset = record.get("dataset", {})
+        found = (dataset.get("manifest_sha256"), dataset.get("split"), record.get("k"))
+        if found != (sha, split.value, k):
+            raise ValueError(f"grid record {record.get('grid', {}).get('name')!r} was measured with manifest "
+                             f"{found[0]}, split {found[1]}, k={found[2]}; attribution asked for manifest {sha}, "
+                             f"split {split.value}, k={k}")
+
+
 def build_attribution(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, cache: EmbeddingCache | None,
                       split: Split, k: int, grid_records: list[dict]) -> dict:
+    _check_grid_records(manifest_bytes, split, k, grid_records)
     out: dict = {
         "record_schema": RECORD_SCHEMA,
         "kind": "attribution",
