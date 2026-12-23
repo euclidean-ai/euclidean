@@ -146,8 +146,9 @@ file with the same digests lets anyone rerun locally or in another CI system.
     rows returned; latency in the timings file, labeled "shared runner".
   - A manual GitHub Actions workflow that runs the grid on both pinned images and uploads
     run records and timings as artifacts.
-- **Done when:** the registered grid has run once on both images, run records are
-  byte-identical on rerun, and both images report the pinned pgvector version.
+- **Done when:** the registered grid has run once on both images, both images report the
+  pinned pgvector version, the exact reference is byte-identical on rerun, and approximate
+  results are reported as mean and min–max across repeated builds (ADR 0008).
 
 #### M3b: filtered search and the 1.0 upgrade diff
 - Path and random-bucket filters at 50%, 10% and 1% selectivity; `hnsw.iterative_scan`

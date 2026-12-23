@@ -37,3 +37,23 @@ def test_exact_agreement_tolerates_ties_at_the_boundary_only():
     far = {"q": [("x", 0.9), ("z", 0.3)]}
     assert exact_agreement(a, tie, 2)["agree"] == 1
     assert exact_agreement(a, far, 2)["disagreements"] == ["q"]
+
+
+def test_failed_embedding_keeps_flushed_batches_and_resumes(tmp_path):
+    class Flaky(HashEmbedder):
+        def __init__(self, fail_after):
+            super().__init__()
+            self.calls, self.fail_after = 0, fail_after
+
+        def passages(self, texts):
+            self.calls += 1
+            if self.calls > self.fail_after:
+                raise RuntimeError("model crashed")
+            return super().passages(texts)
+
+    items = {f"d{i}": f"def f{i}" for i in range(6)}
+    cache = EmbeddingCache(tmp_path, SPEC)
+    with pytest.raises(RuntimeError):
+        cache.ensure_documents(items, Flaky(fail_after=2), batch=2, flush_every=4)
+    assert EmbeddingCache(tmp_path, SPEC).documents.missing(list(items)) == ["d4", "d5"]
+    assert EmbeddingCache(tmp_path, SPEC).ensure_documents(items, HashEmbedder(), batch=2) == 2

@@ -10,12 +10,15 @@ from pathlib import Path
 
 import numpy as np
 
+from euclidean.corpus.distractors import (DistractorError, build_distractors, distractor_summary, fetch_distractors,
+                                          load_distractor_spec)
 from euclidean.corpus.document import DOCUMENT_TEMPLATE
 from euclidean.corpus.store import ChunkStore, Entry, StoreError, build_version
 from euclidean.dataset.gitrepo import GitRepo
 from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Split, load_manifest
 from euclidean.embed import MODELS, EmbeddingCache, EmbeddingError, make_embedder
 from euclidean.engines.pg import PgEngine, PgError
+from euclidean.experiments.ann import GridError, load_grid, run_ann_grid
 from euclidean.run import build_record, dumps_record
 from euclidean.search.baselines import BASELINES
 from euclidean.search.methods import (BM25Method, ExactNumpy, ExactPg, TsRankPg, entry_document,
@@ -63,10 +66,26 @@ def _documents(store: ChunkStore, commits: list[str]) -> dict[str, Entry]:
     return docs
 
 
+def cmd_build_distractors(args: argparse.Namespace) -> int:
+    spec = load_distractor_spec(args.spec)
+    fetched = fetch_distractors(spec, args.repos) if not args.no_fetch else []
+    build = build_distractors(spec, args.repos, ChunkStore(args.store))
+    for name, n in build.counts.items():
+        print(f"{name}: {n} chunks")
+    print(f"{build.key}: {len(build.entries)} chunks from {len(build.counts)} repos "
+          f"({len(fetched)} fetched), {len(build.skipped)} files skipped")
+    for line in build.skipped:
+        print(f"  skipped {line}")
+    return 0
+
+
 def cmd_embed(args: argparse.Namespace) -> int:
     manifest = load_manifest(args.manifest)
     store = ChunkStore(args.store)
-    docs = _documents(store, _commits(manifest))
+    commits = _commits(manifest)
+    if args.distractors:
+        commits.append(load_distractor_spec(args.distractors).key)
+    docs = _documents(store, commits)
     queries = [c.query for c in _active_cases(manifest)]
     for name in dict.fromkeys(args.model):
         cache = EmbeddingCache(store.root, MODELS[name])
@@ -196,6 +215,43 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ann_grid(args: argparse.Namespace) -> int:
+    grid, grid_sha = load_grid(args.grid)
+    spec = load_distractor_spec(args.distractors)
+    manifest_bytes = Path(args.manifest).read_bytes()
+    manifest = load_manifest(args.manifest)
+    store = ChunkStore(args.store)
+    info = distractor_summary(store, spec.key)
+    dsn = args.dsn or os.environ.get("EUCLIDEAN_DSN")
+    if not dsn:
+        print("ann-grid needs --dsn or EUCLIDEAN_DSN", file=sys.stderr)
+        return 2
+    pg = PgEngine(dsn, statement_timeout_ms=args.statement_timeout_ms)
+    try:
+        record, timings = run_ann_grid(manifest, manifest_bytes, store, spec.key, info,
+                                       EmbeddingCache(store.root, MODELS[grid.model]), pg, grid, grid_sha, args.image)
+    finally:
+        pg.close()
+    text = dumps_record(record)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    for key, setting in record["settings"].items():
+        s = setting["summary"]
+        print(f"{key:<44} ann_recall {s['ann_recall_symbols']['mean']:.3f} "
+              f"[{s['ann_recall_symbols']['min']:.3f}-{s['ann_recall_symbols']['max']:.3f}]  "
+              f"recall@{grid.k} {s['recall']['mean']:.3f}  underfilled {setting['underfilled_cases']}")
+    if record["plan_misses"]:
+        print(f"plan misses (index not used): {len(record['plan_misses'])}")
+    print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
+    if args.timings:
+        conditions = {"platform": platform.platform(), "engine": record["engine"], "image": args.image,
+                      "note": "shared runner unless stated; wall time per query and per index build"}
+        Path(args.timings).write_text(json.dumps({"conditions": conditions, **timings}, indent=1, sort_keys=True)
+                                      + "\n", encoding="utf-8")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="euclidean")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -209,7 +265,25 @@ def parser() -> argparse.ArgumentParser:
     e.add_argument("--manifest", default=DEFAULT_MANIFEST)
     e.add_argument("--store", default=DEFAULT_STORE)
     e.add_argument("--model", action="append", choices=sorted(MODELS), required=True)
+    e.add_argument("--distractors", help="distractor spec whose chunks are embedded too")
     e.set_defaults(func=cmd_embed)
+    d = sub.add_parser("build-distractors")
+    d.add_argument("--spec", default="experiments/m3a/corpus.yaml")
+    d.add_argument("--repos", default=".cache/distractors")
+    d.add_argument("--store", default=DEFAULT_STORE)
+    d.add_argument("--no-fetch", action="store_true")
+    d.set_defaults(func=cmd_build_distractors)
+    a = sub.add_parser("ann-grid")
+    a.add_argument("--grid", default="experiments/m3a/grid.yaml")
+    a.add_argument("--distractors", default="experiments/m3a/corpus.yaml")
+    a.add_argument("--image", required=True)
+    a.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    a.add_argument("--store", default=DEFAULT_STORE)
+    a.add_argument("--dsn")
+    a.add_argument("--statement-timeout-ms", type=int, default=600000)
+    a.add_argument("--out", required=True)
+    a.add_argument("--timings")
+    a.set_defaults(func=cmd_ann_grid)
     r = sub.add_parser("run")
     r.add_argument("--manifest", default=DEFAULT_MANIFEST)
     r.add_argument("--store", default=DEFAULT_STORE)
@@ -230,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.func(args)
-    except (ManifestError, StoreError, EmbeddingError, PgError, ValueError) as exc:
+    except (ManifestError, StoreError, EmbeddingError, PgError, DistractorError, GridError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
