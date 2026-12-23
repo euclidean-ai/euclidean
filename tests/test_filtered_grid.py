@@ -113,3 +113,27 @@ def test_diff_refuses_records_from_different_grids(filtered):
     b["grid"]["sha256"] = "different"
     with pytest.raises(DiffError, match="grid.sha256"):
         diff_records(a, b)
+
+
+def test_diff_refuses_different_distractor_content(filtered):
+    a, _ = run(filtered)
+    b = copy.deepcopy(a)
+    b["corpus"]["distractors_sha256"] = "different"
+    with pytest.raises(DiffError, match="distractors_sha256"):
+        diff_records(a, b)
+
+
+def test_diff_refuses_unknown_metric(filtered):
+    a, _ = run(filtered)
+    with pytest.raises(DiffError, match="ann_recal_symbols"):
+        diff_records(a, copy.deepcopy(a), metric="ann_recal_symbols")
+
+
+def test_diff_of_a_label_metric_averages_only_cells_that_score_labels(filtered):
+    a, _ = run(filtered)
+    b = copy.deepcopy(a)
+    b["grid"]["image"] = "other"
+    diff = diff_records(a, b, metric="recall")
+    scoring = [k for k, c in a["cells"].items() if "recall" in c["summary"]]
+    assert 0 < len(scoring) < len(a["cells"])
+    assert diff["summary"]["cells_compared"] == len(scoring) and diff["summary"]["mean_delta"] == 0.0
