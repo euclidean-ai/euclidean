@@ -120,6 +120,22 @@ Index builds are not deterministic, so each setting is rebuilt several times and
 as mean and min–max. The same grid runs in GitHub Actions through the manual
 `M3a approximate search grid` workflow.
 
+### Your own repository (Module 5)
+
+Mine candidate cases from fix commits, review them yourself, then run the same methods:
+
+```
+uv run euclidean mine --repo ../yourproject --name yourproject --glob 'src/yourpkg/**/*.py'
+uv run euclidean review --manifest data/yourproject/manifest.yaml --reviewer "Your Name"
+uv run euclidean build-corpus --repo ../yourproject --manifest data/yourproject/manifest.yaml
+uv run euclidean run --manifest data/yourproject/manifest.yaml --method bm25 --method random
+```
+
+Without `--github owner/name`, queries come from commit messages. They describe the fix and
+leak the answer, so `review` lets you rewrite each one as a symptom-only query. Only cases a
+person accepts are scored. Mining starts at `--pin` (default HEAD), skips lint, typo and
+non-fix Conventional Commits, and keeps changes of 1–3 matching files.
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's
@@ -154,7 +170,7 @@ uv run python scripts/mine_click_cases.py --max-cases 50
 
 `rebase_labels.py --check` verifies that every label exists at its case's parent commit.
 `apply_review.py` applies review proposals from `data/click/review_proposals.yaml` that a
-named person accepts.
+named person accepts. The Click script uses the shared mining code behind `euclidean mine`.
 
 ## Configuration
 
@@ -201,7 +217,8 @@ A blobless clone fetches file contents from GitHub on demand. Use a full clone o
 - [ ] pgvector 1.0 filtered search, 0.8.7 → 1.0 upgrade diff, miss attribution (v0.1)
 - [ ] Code-trained embedding model comparison (Jina code) against the bge-small baseline
 - [ ] Claude Code diagnostics: how the agent's own search reaches the fix (v0.2)
-- [ ] Run Euclidean on your own repository
+- [ ] Run Euclidean on your own repository (mining and review built; tree-sitter and an external
+  dataset pending)
 - [ ] Public comparison: agent search alone vs agent plus retrieval
 
 Details, invariants and decision gates are in [docs/ROADMAP.md](docs/ROADMAP.md).

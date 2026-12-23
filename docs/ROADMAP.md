@@ -198,8 +198,10 @@ file with the same digests lets anyone rerun locally or in another CI system.
 - **Done when:** the Click dev split produces per-case traces and metrics for one
   configuration, with spread, tokens and cost per case.
 
-### Module 5: bring your own repo
+### Module 5: bring your own repo (mining and review built, ADR 0011)
 - **Goal:** a stranger runs Euclidean on their repo in under 30 minutes.
+- Built: `euclidean mine` (GitHub issues or commit messages as queries) and
+  `euclidean review`. Pending: tree-sitter chunker, external dataset import.
 - **Deliverables:** `euclidean mine --repo PATH` (fix commits, linked issues or commit
   messages as queries, labels at the parent), a local review command that writes human
   decisions, and import of one external dataset (ContextBench or LocBench) for size and

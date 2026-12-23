@@ -45,6 +45,7 @@ class QuerySource(str, Enum):
     ISSUE_MENTIONS = "issue_mentions"  # issue the fix PR only mentions; check it by hand
     PR_TEXT = "pr_text"                # PR text; often names the fixed code (leakage)
     AUTHOR_REWRITE = "author_rewrite"  # symptom-only text written by a person
+    COMMIT_MESSAGE = "commit_message"  # the fix commit's message; describes the fix (leakage)
 
 
 class ReviewStatus(str, Enum):

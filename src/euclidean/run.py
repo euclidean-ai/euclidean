@@ -62,7 +62,8 @@ def build_record(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, m
                  split: Split, k: int, extra: dict | None = None) -> tuple[dict, dict]:
     cases = manifest.scored_cases(split)
     if not cases:
-        raise ValueError(f"no reviewed cases in split {split.value}")
+        raise ValueError(f"no reviewed cases in split {split.value}; "
+                         "a person reviews candidates with `euclidean review`")
     versions: dict[str, list[Entry]] = {}
     case_info: dict[str, dict] = {}
     for case in cases:
