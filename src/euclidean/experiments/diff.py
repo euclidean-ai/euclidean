@@ -79,8 +79,8 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
             "cells_compared": len(compared),
             "cells_changed": len(changed),
             "cells_with_plan_changes": sum(c["plans_changed"] for c in cells),
-            "mean_delta": round(statistics.fmean(c["metrics"][metric]["delta"] for c in cells), 6)
-            if cells and all(metric in c["metrics"] for c in cells) else None,
+            "mean_delta": round(statistics.fmean(c["metrics"][metric]["delta"] for c in compared), 6)
+            if compared else None,
         },
     }
 
