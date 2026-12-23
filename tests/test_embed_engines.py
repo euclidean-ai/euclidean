@@ -65,3 +65,27 @@ def test_ensure_documents_reports_progress_after_each_flush(tmp_path):
     EmbeddingCache(tmp_path, SPEC).ensure_documents(items, HashEmbedder(), batch=2, flush_every=4,
                                                     progress=lambda done, total: seen.append((done, total)))
     assert seen == [(4, 10), (8, 10), (10, 10)]
+
+
+class Recording(HashEmbedder):
+    def __init__(self):
+        super().__init__()
+        self.batches = []
+
+    def passages(self, texts):
+        self.batches.append([len(t) for t in texts])
+        return super().passages(texts)
+
+
+def test_ensure_documents_batches_by_length_and_keeps_vectors(tmp_path):
+    items = {f"d{i}": "x" * ((i * 37) % 11 + 1) for i in range(12)}
+    recorder = Recording()
+    EmbeddingCache(tmp_path / "sorted", SPEC).ensure_documents(items, recorder, batch=4)
+    lengths = [n for b in recorder.batches for n in b]
+    assert lengths == sorted(lengths)
+    sorted_cache = EmbeddingCache(tmp_path / "sorted", SPEC)
+    plain = EmbeddingCache(tmp_path / "plain", SPEC)
+    for key, text in items.items():
+        plain.documents.add([key], HashEmbedder().passages([text]), [False])
+    keys = sorted(items)
+    assert np.allclose(sorted_cache.documents.get(keys), plain.documents.get(keys))

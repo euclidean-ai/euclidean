@@ -158,7 +158,7 @@ class EmbeddingCache:
 
     def ensure_documents(self, items: dict[str, str], embedder: Embedder, batch: int = 64,
                          flush_every: int = 4096, progress: Callable[[int, int], None] | None = None) -> int:
-        todo = self.documents.missing(list(items))
+        todo = sorted(self.documents.missing(list(items)), key=lambda k: (len(items[k]), k))
         done = 0
         keys: list[str] = []
         vectors: list[np.ndarray] = []

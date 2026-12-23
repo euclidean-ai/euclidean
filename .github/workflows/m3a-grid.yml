@@ -12,7 +12,7 @@ env:
 jobs:
   embed:
     runs-on: ubuntu-latest
-    timeout-minutes: 345
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -34,7 +34,7 @@ jobs:
       - name: Fetch and chunk distractors
         run: uv run euclidean build-distractors
       - name: Embed corpus and queries
-        timeout-minutes: 300
+        timeout-minutes: 330
         run: uv run euclidean embed --model bge-small --distractors experiments/m3a/corpus.yaml
       - name: Save embeddings, even after a failure or timeout
         if: always()
