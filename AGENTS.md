@@ -63,7 +63,8 @@ uv run euclidean run --method random --method largest-file --method bm25 --out r
 uv run euclidean run --method random --method largest-file --method bm25 --out runs/b.json
 ```
 
-The two run records must have the same SHA-256. Test observable behavior, including invalid
+The two run records must have the same SHA-256. `.github/workflows/tests.yml` runs the
+test suite on every pull request and on pushes to `main`. Test observable behavior, including invalid
 input, missing services and failure paths. Never claim a check passed unless it ran
 successfully; state skipped checks and why. Do not run against a database you were not
 given permission to use.
