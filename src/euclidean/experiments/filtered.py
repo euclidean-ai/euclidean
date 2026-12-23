@@ -210,6 +210,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
         "dataset": {"name": manifest.dataset.name, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                     "split": grid.split, "n_cases": len(cases)},
         "corpus": {"chunker": store.chunker, "distractors": distractor_key,
+                   "distractors_sha256": store.version_sha256(distractor_key),
                    "distractor_counts": distractor_info.get("counts", {}),
                    "click_versions": {c: store.version_sha256(c) for c in sorted(by_commit)},
                    "selectivity": selectivity},

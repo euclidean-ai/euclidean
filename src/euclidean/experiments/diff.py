@@ -3,7 +3,7 @@ from __future__ import annotations
 import statistics
 
 KINDS = {"ann-grid": "settings", "filtered-grid": "cells"}
-SAME = (("grid", "name"), ("grid", "sha256"), ("dataset", "manifest_sha256"), ("corpus", "distractors"),
+SAME = (("grid", "name"), ("grid", "sha256"), ("dataset", "manifest_sha256"), ("corpus", "distractors"), ("corpus", "distractors_sha256"),
         ("corpus", "click_versions"), ("k",))
 
 
@@ -38,6 +38,8 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
         if _get(a, path) != _get(b, path):
             raise DiffError(f"records differ in {'.'.join(path)}; only the image may differ")
     section = KINDS[a["kind"]]
+    if not any(metric in c["summary"] for r in (a, b) for c in r[section].values()):
+        raise DiffError(f"metric {metric} is not in any cell of these records")
     exact_changed = sorted(cid for cid in set(a["exact"]) | set(b["exact"]) if a["exact"].get(cid) != b["exact"].get(cid))
     cells = []
     for key in sorted(set(a[section]) & set(b[section])):
@@ -61,6 +63,7 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
     settings_a, settings_b = a.get("effective_settings", {}), b.get("effective_settings", {})
     settings = {key: {"a": settings_a.get(key), "b": settings_b.get(key)}
                 for key in sorted(set(settings_a) | set(settings_b)) if settings_a.get(key) != settings_b.get(key)}
+    compared = [c for c in cells if metric in c["metrics"]]
     changed = [c for c in cells if (c["metrics"].get(metric) or {}).get("changed")]
     return {
         "a": {"image": a["grid"]["image"], "pgvector": a["engine"]["pgvector_version"]},
@@ -73,7 +76,7 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
         "effective_settings_changed": settings,
         "cells": cells,
         "summary": {
-            "cells_compared": len(cells),
+            "cells_compared": len(compared),
             "cells_changed": len(changed),
             "cells_with_plan_changes": sum(c["plans_changed"] for c in cells),
             "mean_delta": round(statistics.fmean(c["metrics"][metric]["delta"] for c in cells), 6)

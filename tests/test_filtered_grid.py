@@ -113,3 +113,17 @@ def test_diff_refuses_records_from_different_grids(filtered):
     b["grid"]["sha256"] = "different"
     with pytest.raises(DiffError, match="grid.sha256"):
         diff_records(a, b)
+
+
+def test_diff_refuses_different_distractor_content(filtered):
+    a, _ = run(filtered)
+    b = copy.deepcopy(a)
+    b["corpus"]["distractors_sha256"] = "different"
+    with pytest.raises(DiffError, match="distractors_sha256"):
+        diff_records(a, b)
+
+
+def test_diff_refuses_unknown_metric(filtered):
+    a, _ = run(filtered)
+    with pytest.raises(DiffError, match="ann_recal_symbols"):
+        diff_records(a, copy.deepcopy(a), metric="ann_recal_symbols")
