@@ -6,8 +6,48 @@ on:
 permissions:
   contents: read
 
+env:
+  EUCLIDEAN_MODEL_CACHE: .cache/models
+
 jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --all-extras --all-groups
+      - name: Restore embeddings from an earlier run, complete or partial
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/distractors
+            .cache/store
+            .cache/models
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-
+      - name: Clone Click
+        run: git clone -q https://github.com/pallets/click.git .cache/repos/click
+      - name: Build Click corpus versions
+        run: uv run euclidean build-corpus
+      - name: Fetch and chunk distractors
+        run: uv run euclidean build-distractors
+      - name: Embed corpus and queries
+        timeout-minutes: 300
+        run: uv run euclidean embed --model bge-small --distractors experiments/m3a/corpus.yaml
+      - name: Save embeddings, even after a failure or timeout
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/distractors
+            .cache/store
+            .cache/models
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
   grid:
+    needs: embed
     runs-on: ubuntu-latest
     timeout-minutes: 330
     strategy:
@@ -34,28 +74,21 @@ jobs:
           --health-retries=30
     env:
       EUCLIDEAN_DSN: postgresql://postgres:euclidean@localhost:5432/euclidean
-      EUCLIDEAN_MODEL_CACHE: .cache/models
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Install dependencies
         run: uv sync --all-extras --all-groups
-      - name: Restore corpus, embeddings and model
-        uses: actions/cache@v4
+      - name: Restore this run's complete embeddings
+        uses: actions/cache/restore@v4
         with:
           path: |
             .cache/distractors
             .cache/store
             .cache/models
-          key: m3a-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}
-      - name: Clone Click
-        run: git clone -q https://github.com/pallets/click.git .cache/repos/click
-      - name: Build Click corpus versions
-        run: uv run euclidean build-corpus
-      - name: Fetch and chunk distractors
-        run: uv run euclidean build-distractors
-      - name: Embed corpus and queries
-        run: uv run euclidean embed --model bge-small --distractors experiments/m3a/corpus.yaml
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-
+          fail-on-cache-miss: true
       - name: Run the registered grid
         run: >-
           uv run euclidean ann-grid --image ${{ matrix.image }}

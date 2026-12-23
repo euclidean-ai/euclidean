@@ -57,3 +57,11 @@ def test_failed_embedding_keeps_flushed_batches_and_resumes(tmp_path):
         cache.ensure_documents(items, Flaky(fail_after=2), batch=2, flush_every=4)
     assert EmbeddingCache(tmp_path, SPEC).documents.missing(list(items)) == ["d4", "d5"]
     assert EmbeddingCache(tmp_path, SPEC).ensure_documents(items, HashEmbedder(), batch=2) == 2
+
+
+def test_ensure_documents_reports_progress_after_each_flush(tmp_path):
+    seen = []
+    items = {f"d{i}": f"def f{i}(): pass" for i in range(10)}
+    EmbeddingCache(tmp_path, SPEC).ensure_documents(items, HashEmbedder(), batch=2, flush_every=4,
+                                                    progress=lambda done, total: seen.append((done, total)))
+    assert seen == [(4, 10), (8, 10), (10, 10)]
