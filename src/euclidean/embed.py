@@ -155,12 +155,21 @@ class EmbeddingCache:
         self.documents = _Matrix(base / "documents", spec.dim)
         self.queries = _Matrix(base / "queries", spec.dim)
 
-    def ensure_documents(self, items: dict[str, str], embedder: Embedder, batch: int = 64) -> int:
+    def ensure_documents(self, items: dict[str, str], embedder: Embedder, batch: int = 64,
+                         flush_every: int = 4096) -> int:
         todo = self.documents.missing(list(items))
+        keys: list[str] = []
+        vectors: list[np.ndarray] = []
+        truncated: list[bool | None] = []
         for start in range(0, len(todo), batch):
-            keys = todo[start:start + batch]
-            texts = [items[k] for k in keys]
-            self.documents.add(keys, embedder.passages(texts), embedder.truncated(texts))
+            chunk = todo[start:start + batch]
+            texts = [items[k] for k in chunk]
+            keys.extend(chunk)
+            vectors.append(np.asarray(embedder.passages(texts)))
+            truncated.extend(embedder.truncated(texts))
+            if len(keys) >= flush_every or start + batch >= len(todo):
+                self.documents.add(keys, np.concatenate(vectors), truncated)
+                keys, vectors, truncated = [], [], []
         return len(todo)
 
     def ensure_queries(self, texts: list[str], embedder: Embedder) -> int:

@@ -102,6 +102,24 @@ uv run euclidean run --method exact --method ts_rank:raw --method ts_rank:split 
 With both engines, the last line of the report checks that pgvector's exact search agrees
 with numpy's.
 
+### Approximate search (Module 3a)
+
+The approximate-search experiment adds about 98k chunks of never-relevant Python code from 13
+pinned repositories (`experiments/m3a/corpus.yaml`) and runs a registered grid of HNSW and
+IVFFlat settings (`experiments/m3a/grid.yaml`) on pinned pgvector images:
+
+```
+docker compose up -d pgvector-1.0.0
+uv run euclidean build-distractors
+uv run euclidean embed --model bge-small --distractors experiments/m3a/corpus.yaml
+uv run euclidean ann-grid --image pgvector-1.0.0 \
+    --dsn postgresql://postgres:euclidean@127.0.0.1:54310/euclidean --out runs/m3a.json
+```
+
+Index builds are not deterministic, so each setting is rebuilt several times and reported
+as mean and min–max. The same grid runs in GitHub Actions through the manual
+`M3a approximate search grid` workflow.
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's
