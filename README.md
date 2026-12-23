@@ -118,7 +118,8 @@ uv run euclidean ann-grid --image pgvector-1.0.0 \
 
 Index builds are not deterministic, so each setting is rebuilt several times and reported
 as mean and min–max. The same grid runs in GitHub Actions through the manual
-`M3a approximate search grid` workflow.
+`M3a approximate search grid` workflow. Embedding runs once in its own job and is cached
+even when it fails or times out, so a rerun resumes where it stopped.
 
 ## Principles
 

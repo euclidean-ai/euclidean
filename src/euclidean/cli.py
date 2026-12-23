@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -90,7 +91,14 @@ def cmd_embed(args: argparse.Namespace) -> int:
     for name in dict.fromkeys(args.model):
         cache = EmbeddingCache(store.root, MODELS[name])
         embedder = make_embedder(name)
-        added = cache.ensure_documents({k: entry_document(store, e) for k, e in docs.items()}, embedder)
+        started = time.perf_counter()
+
+        def progress(done: int, total: int) -> None:
+            rate = done / max(time.perf_counter() - started, 1e-9)
+            print(f"{name}: embedded {done}/{total} new documents ({rate:.1f} per second)", flush=True)
+
+        added = cache.ensure_documents({k: entry_document(store, e) for k, e in docs.items()}, embedder,
+                                       progress=progress)
         added_q = cache.ensure_queries(queries, embedder)
         s = cache.summary(list(docs), queries)
         print(f"{name}: {len(docs)} documents ({added} new), {len(set(queries))} queries ({added_q} new); "
