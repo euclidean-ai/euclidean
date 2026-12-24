@@ -1,5 +1,6 @@
 import copy
 import hashlib
+import json
 
 import pytest
 
@@ -167,3 +168,27 @@ def test_cli_requires_a_model_or_a_grid_record(capsys):
     assert main(["attribute"]) == 2
     assert "needs --model, --grid-record or both" in capsys.readouterr().err
     assert main(["attribute", "--model", "hash-test", "--split", "heldout"]) == 2
+
+
+def test_cli_missing_files_print_an_error_instead_of_a_traceback(tmp_path, capsys):
+    assert main(["attribute", "--grid-record", str(tmp_path / "missing.json")]) == 2
+    assert main(["ann-diff", str(tmp_path / "a.json"), str(tmp_path / "b.json")]) == 2
+    err = capsys.readouterr().err
+    assert err.count("error: ") == 2 and "missing.json" in err
+
+
+def test_cli_attribute_takes_k_from_the_grid_record(ann_world, tmp_path, capsys, monkeypatch):
+    import euclidean.cli as cli
+
+    seen = {}
+
+    def fake_build(manifest, manifest_bytes, store, cache, split, k, records):
+        seen["k"] = k
+        raise ValueError("stop here")
+    monkeypatch.setattr(cli, "build_attribution", fake_build)
+    record = tmp_path / "grid.json"
+    record.write_text(json.dumps({"kind": "ann-grid", "k": 3}), encoding="utf-8")
+    assert main(["attribute", "--grid-record", str(record)]) == 2
+    assert seen["k"] == 3
+    assert main(["attribute", "--grid-record", str(record), "--k", "5"]) == 2
+    assert seen["k"] == 5

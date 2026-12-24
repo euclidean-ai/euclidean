@@ -121,6 +121,10 @@ as mean and min–max. The same grid runs in GitHub Actions through the manual
 `M3a approximate search grid` workflow. Embedding runs once in its own job and is cached
 even when it fails or times out, so a rerun resumes where it stopped.
 
+`ann-grid` and `filtered-grid` drop and recreate a table named `ann_corpus`, and build and
+drop indexes on it, in the database the DSN points at. Point them at a throwaway database,
+such as the pinned containers in `docker-compose.yml`, never at one that holds your data.
+
 ### Filtered search and the upgrade diff (Module 3b)
 
 `euclidean filtered-grid` runs the same corpus with filters (only Click's files, or random
