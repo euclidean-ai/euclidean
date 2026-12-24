@@ -11,6 +11,7 @@ from euclidean.diagnose.attribution import (APPROXIMATE_RULES, RELEVANCE_RULES, 
 from euclidean.experiments.ann import GridSpec, run_ann_grid
 from euclidean.run import dumps_record
 
+COMMIT = "abc1234" + "0" * 33
 GRID = {
     "schema_version": 1, "name": "t", "model": "hash-test", "split": "dev", "k": 3, "repeats": 3,
     "fetch_multiplier": 2, "max_fetch_multiplier": 8, "iterative_scan": "off", "maintenance_work_mem": "64MB",
@@ -71,36 +72,37 @@ def test_attribution_record_is_deterministic(ann_world):
     assert texts[0] == texts[1]
 
 
-def cell(recalls, underfilled):
+def cell(recalls, underfilled, skipped=()):
     return {"plans": [], "builds": [
-        {"c": {"metrics": {"ann_recall_symbols": r, "recall": 0.5}, "rows": 10, "fetch": 40, "underfilled": u}}
-        for r, u in zip(recalls, underfilled)]}
+        {"c": {"metrics": {"ann_recall_symbols": r, "recall": 0.5}, "rows": 10, "fetch": 40, "underfilled": u,
+               "index_used": i not in skipped}}
+        for i, (r, u) in enumerate(zip(recalls, underfilled), start=1)]}
 
 
-def grid_record(kind, cells, plan_misses=()):
+def grid_record(kind, cells):
     exact = {"metrics": {"recall": 1.0}}
     record = {"kind": kind, "grid": {"name": "g", "sha256": "s", "image": "img"},
               "engine": {"pgvector_version": "0.8.7"}, "k": 3,
               "dataset": {"manifest_sha256": hashlib.sha256(b"m").hexdigest(), "split": "dev"},
-              "cases": {"c": {"base_commit": "abc1234" + "0" * 33}},
+              "cases": {"c": {"base_commit": COMMIT}},
               "exact": {"c": {"none": exact, "target": exact} if kind == "filtered-grid" else exact},
-              "plan_misses": list(plan_misses)}
+              "plan_misses": [{"setting": key, "commit": COMMIT, "build": i} for key, c in cells.items()
+                              for i, build in enumerate(c["builds"], start=1) if not build["c"]["index_used"]]}
     record["cells" if kind == "filtered-grid" else "settings"] = cells
     return record
 
 
-def test_approximate_rules_plan_then_filter_then_index_and_minority_is_unstable():
+def test_approximate_rules_filter_then_index_and_minority_is_unstable():
     out = attribute_approximate(grid_record("filtered-grid", {
-        "planless filter=none iterative=off": cell([0.5, 0.5, 0.5], [True, True, True]),
         "underfilled filter=none iterative=off": cell([0.5, 0.4, 0.5], [True, True, False]),
         "lossy filter=none iterative=off": cell([0.9, 0.8, 1.0], [False, False, False]),
         "noisy filter=none iterative=off": cell([0.9, 1.0, 1.0], [False, False, False]),
         "clean filter=none iterative=off": cell([1.0, 1.0, 1.0], [False, False, False]),
-    }, plan_misses=[f"planless filter=none iterative=off at abc1234 build {b}" for b in (1, 2, 3)]))
+    }))
     causes = {m["setting"].split(" ")[0]: [m["cause"], *m["also_matched"]] for m in out["misses"]}
-    assert causes == {"planless": ["plan", "filter", "index"], "underfilled": ["filter", "index"], "lossy": ["index"]}
+    assert causes == {"underfilled": ["filter", "index"], "lossy": ["index"]}
     assert [u["setting"].split(" ")[0] for u in out["unstable"]] == ["noisy"]
-    assert out["by_cause"] == {"plan": 1, "filter": 1, "index": 1} and set(out["by_cause"]) == set(APPROXIMATE_RULES)
+    assert out["by_cause"] == {"filter": 1, "index": 1} and set(out["by_cause"]) == set(APPROXIMATE_RULES)
     lossy = next(m for m in out["misses"] if m["setting"].startswith("lossy"))
     assert lossy["evidence"]["builds_missing"] == 2
     assert lossy["evidence"]["label_recall_exact"] == 1.0
@@ -114,17 +116,27 @@ def test_filtered_exact_label_recall_is_omitted_for_filters_without_labels():
     assert "label_recall_exact" not in evidence
 
 
-def test_plan_misses_are_scoped_to_the_setting_commit_and_build():
+def test_builds_that_skipped_the_index_do_not_judge_it():
     key = "hnsw m=4 ef_search=10"
-    record = grid_record("ann-grid", {key: cell([0.5, 0.5, 0.5], [False] * 3)},
-                         plan_misses=[f"{key} at abc1234 build 1"])
-    assert attribute_approximate(record)["misses"][0]["cause"] == "plan"
-    record["settings"][key] = cell([1.0, 0.5, 0.5], [False] * 3)
-    assert attribute_approximate(record)["misses"][0]["cause"] == "index"
-    record["plan_misses"] = [f"{key} at fffffff build {b}" for b in (1, 2, 3)]
-    assert attribute_approximate(record)["misses"][0]["cause"] == "index"
-    record["plan_misses"] = [f"{key.replace('10', '100')} at abc1234 build {b}" for b in (1, 2, 3)]
-    assert attribute_approximate(record)["misses"][0]["cause"] == "index"
+    out = attribute_approximate(grid_record("ann-grid", {key: cell([1.0, 0.8, 0.8], [False] * 3, skipped=[1])}))
+    (miss,) = out["misses"]
+    assert miss["cause"] == "index" and miss["evidence"]["ann_recall_symbols"] == [0.8, 0.8]
+    assert (miss["evidence"]["builds_missing"], miss["evidence"]["builds"], miss["evidence"]["skipped_builds"]) == (2, 2, 1)
+    assert out["plan_misses"] == [{"setting": key, "commit": COMMIT, "skipped_builds": [1], "builds": 3,
+                                   "recall_measured": True}]
+
+
+def test_a_majority_is_counted_over_builds_that_used_the_index():
+    out = attribute_approximate(grid_record("ann-grid", {"s": cell([1.0, 1.0, 0.8], [False] * 3, skipped=[1, 2])}))
+    assert [m["evidence"]["builds"] for m in out["misses"]] == [1] and out["unstable"] == []
+
+
+def test_an_index_no_build_used_is_reported_as_not_measured():
+    record = grid_record("ann-grid", {"s": cell([1.0] * 3, [False] * 3, skipped=[1, 2, 3])})
+    out = attribute_approximate(record)
+    assert out["misses"] == [] and out["plan_misses"][0]["recall_measured"] is False
+    text = render_markdown({"dataset": {"name": "pkg", "split": "dev"}, "k": 3, "approximate": [out]})
+    assert "| s | abc1234 | 3 of 3 | NO |" in text
 
 
 @pytest.mark.parametrize("change", [

@@ -21,12 +21,18 @@ Attribution has two separate reports, because they compare against different ref
   4. `near_miss`: exact rank between k+1 and 2k;
   5. `unexplained`: nothing above matched.
 - **Approximate misses:** for each setting in an `ann-grid` or `filtered-grid` record, cases
-  whose approximate results missed part of the exact top k in a majority of builds. Rules:
-  1. `plan`: the plan did not use the vector index;
-  2. `filter`: underfilled in a majority of builds;
-  3. `index`: otherwise.
+  whose approximate results missed part of the exact top k in a majority of the builds that
+  used the index. Rules:
+  1. `filter`: underfilled in a majority of those builds;
+  2. `index`: otherwise.
   Cases that missed in a minority of builds are listed as build variance, not as misses,
   because index builds are not deterministic (ADR 0008).
+- **Plan misses are not a cause** (issue #13). A query whose plan skips the vector index reads
+  and sorts every row, so it is slow but exact and has no recall loss to explain. Builds that
+  skipped the index are left out of the miss rules and of the grid summaries, and are listed
+  in their own section by setting and commit. When every build skipped it, the section says
+  that index recall was not measured. The plan is checked once per setting, commit and build,
+  with the commit's first query, not for every query.
 - Every miss carries its evidence (ranks, builds missing, underfill, rows fetched, label
   recall exact vs approximate) and the remedy for its cause.
 - The attribution record is byte-identical on rerun, like run records.
@@ -44,6 +50,9 @@ Attribution has two separate reports, because they compare against different ref
 - Graded labels (roadmap M3c option) are not part of this change.
 
 ## Consequences
+- Settings with skipped builds are judged on fewer builds. The evidence shows how many
+  (`builds`, `skipped_builds`), and each summary shows `index_used_cases` per build. When a
+  build skipped the index for some commits only, its mean covers fewer cases than the others.
 - `euclidean attribute --model bge-small [--grid-record RECORD ...]` writes JSON and Markdown.
 - The M3c exit check (a person agrees with the cause for a majority of 10 sampled misses)
   needs a real bge-small run, which happens on the owner's machine or in CI.

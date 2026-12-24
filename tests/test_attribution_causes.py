@@ -1,7 +1,9 @@
 import pytest
 
+from euclidean.cli import format_ann_setting
 from euclidean.diagnose.attribution import attribute_approximate
 from euclidean.experiments.ann import GridSpec, run_ann_grid
+from euclidean.experiments.diff import diff_records, render_markdown
 from euclidean.experiments.filtered import FilteredGridSpec, run_filtered_grid
 
 ISSUE = "https://github.com/euclidean-ai/euclidean/issues/13"
@@ -47,12 +49,53 @@ def test_a_query_that_skips_the_index_loses_no_recall(world_without_index, kind)
     assert {r["metrics"]["ann_recall_symbols"] for r in case_results(record)} == {1.0}
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"plan is a miss cause, not its own section: {ISSUE}")
 @pytest.mark.parametrize("kind", ["ann-grid", "filtered-grid"])
 def test_skipped_index_is_reported_apart_from_recall_misses(world_without_index, kind):
     out = attribute_approximate(run_grid(world_without_index, kind, 40))
     assert out["misses"] == [] and "plan" not in out["by_cause"]
-    assert out.get("plan_misses")
+    assert out["plan_misses"] and not any(p["recall_measured"] for p in out["plan_misses"])
+
+
+@pytest.mark.parametrize("kind", ["ann-grid", "filtered-grid"])
+def test_summaries_leave_out_builds_that_skipped_the_index(ann_world, monkeypatch, kind):
+    pg = ann_world["pg"]
+    build = pg.build_ann_index
+    calls = []
+
+    def drop_first(*args):
+        build(*args)
+        calls.append(args)
+        if len(calls) == 1:
+            pg.conn.execute("DROP INDEX euclidean.ann_corpus_idx")
+    monkeypatch.setattr(pg, "build_ann_index", drop_first)
+    record = run_grid(ann_world, kind, 2)
+    assert {p["build"] for p in record["plan_misses"]} == {1}
+    for cell in (record["settings"] if kind == "ann-grid" else record["cells"]).values():
+        cases = len(cell["builds"][0])
+        assert cell["index_used_cases"] == [0, cases, cases]
+        assert {r["metrics"]["ann_recall_symbols"] for r in cell["builds"][0].values()} == {1.0}
+        assert cell["summary"]["ann_recall_symbols"]["max"] < 1.0
+
+
+def test_diff_shows_a_cell_that_stopped_using_the_index(ann_world, monkeypatch):
+    before = run_grid(ann_world, "filtered-grid", 40)
+    pg = ann_world["pg"]
+    build = pg.build_ann_index
+
+    def build_then_drop(*args):
+        build(*args)
+        pg.conn.execute("DROP INDEX euclidean.ann_corpus_idx")
+    monkeypatch.setattr(pg, "build_ann_index", build_then_drop)
+    after = run_grid(ann_world, "filtered-grid", 40)
+    diff = diff_records(before, after)
+    assert all(c["index_skipped"] == {"a": False, "b": True} for c in diff["cells"])
+    assert "## Cells where a build skipped the vector index" in render_markdown(diff)
+
+
+def test_cli_line_says_when_every_build_skipped_the_index(world_without_index):
+    record = run_grid(world_without_index, "ann-grid", 40)
+    (line,) = [format_ann_setting(key, s, 3) for key, s in record["settings"].items()]
+    assert "ann_recall n/a  every build skipped the index" in line
 
 
 @pytest.mark.parametrize("kind", ["ann-grid", "filtered-grid"])

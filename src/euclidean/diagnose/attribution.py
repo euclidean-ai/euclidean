@@ -12,7 +12,7 @@ from euclidean.run import RECORD_SCHEMA, identifier_overlap
 from euclidean.search.methods import BM25Method, entry_document_id, numpy_exact
 
 RELEVANCE_RULES = ("data_integrity", "chunking", "embedding", "near_miss", "unexplained")
-APPROXIMATE_RULES = ("plan", "filter", "index")
+APPROXIMATE_RULES = ("filter", "index")
 
 REMEDIES = {
     "data_integrity": "the label names a symbol with no chunk at the case's parent commit; fix the label or the chunker",
@@ -20,14 +20,15 @@ REMEDIES = {
     "embedding": "lexical search finds the label in the top k and vector search does not; try hybrid search or another model",
     "near_miss": "the label ranks just below k in exact search; a larger k or a reranker may recover it",
     "unexplained": "no rule matched; a person should check whether the query and label belong together",
-    "plan": "the query plan did not use the vector index; check the WHERE clause, statistics and planner settings",
     "filter": "approximate search returned fewer results than k under the filter; try iterative scans or a larger ef_search or probes",
     "index": "the index missed part of the exact top k in most builds; raise ef_search or probes, or rebuild with larger parameters",
 }
 
 CONVENTIONS = {
     "relevance": "labels missed by exact numpy vector search in the top k, over Click chunks at the case's parent commit",
-    "approximate": "cases whose approximate results missed part of the exact top k in most builds of a setting",
+    "approximate": "cases whose approximate results missed part of the exact top k in most builds that used the index",
+    "plan_misses": "builds whose plan skipped the vector index; they read every row, so they are slow but exact and "
+                   "are left out of the miss rules; check the operator class, WHERE clause and planner settings",
     "rule_order": "the first matching rule is the cause; later matches are listed as also_matched",
     "ranks": "1-based position among distinct symbols; null when the method did not rank the symbol",
     "lexical_evidence": "BM25 reference (ident-v1 tokens) over the same chunks",
@@ -99,9 +100,14 @@ def _settings(record: dict) -> dict[str, dict]:
     raise ValueError(f"expected an ann-grid or filtered-grid record, got {record.get('kind')!r}")
 
 
-def _plan_missed_builds(record: dict, key: str, case_id: str) -> set[int]:
-    prefix = f"{key} at {record['cases'][case_id]['base_commit'][:7]} build "
-    return {int(p[len(prefix):]) - 1 for p in record.get("plan_misses", []) if p.startswith(prefix)}
+def _plan_misses(record: dict, settings: dict[str, dict]) -> list[dict]:
+    skipped: dict[tuple[str, str], list[int]] = {}
+    for miss in record["plan_misses"]:
+        skipped.setdefault((miss["setting"], miss["commit"]), []).append(miss["build"])
+    return [{"setting": setting, "commit": commit, "skipped_builds": sorted(numbers),
+             "builds": len(settings[setting]["builds"]),
+             "recall_measured": len(numbers) < len(settings[setting]["builds"])}
+            for (setting, commit), numbers in sorted(skipped.items())]
 
 
 def _exact_metrics(record: dict, key: str, case_id: str) -> dict | None:
@@ -118,12 +124,13 @@ def attribute_approximate(record: dict) -> dict:
     unstable = []
     for key, cell in sorted(settings.items()):
         builds = cell["builds"]
-        majority = len(builds) // 2 + 1
         for case_id in sorted(builds[0]):
-            per_build = [b[case_id] for b in builds
-                         if case_id in b and "ann_recall_symbols" in b[case_id]["metrics"]]
+            scored = [b[case_id] for b in builds
+                      if case_id in b and "ann_recall_symbols" in b[case_id]["metrics"]]
+            per_build = [b for b in scored if b["index_used"]]
             if not per_build:
                 continue
+            majority = len(per_build) // 2 + 1
             recalls = [b["metrics"]["ann_recall_symbols"] for b in per_build]
             missed = sum(1 for r in recalls if r < 1.0)
             if missed == 0:
@@ -131,6 +138,7 @@ def attribute_approximate(record: dict) -> dict:
             evidence = {
                 "builds_missing": missed,
                 "builds": len(per_build),
+                "skipped_builds": len(scored) - len(per_build),
                 "ann_recall_symbols": recalls,
                 "underfilled_builds": sum(1 for b in per_build if b["underfilled"]),
                 "rows": [b["rows"] for b in per_build],
@@ -145,10 +153,6 @@ def attribute_approximate(record: dict) -> dict:
                 unstable.append({"setting": key, "case": case_id, "evidence": evidence})
                 continue
             matched = []
-            missed_builds = {i for i, b in enumerate(builds) if case_id in b
-                             and b[case_id]["metrics"]["ann_recall_symbols"] < 1.0}
-            if missed_builds & _plan_missed_builds(record, key, case_id):
-                matched.append("plan")
             if evidence["underfilled_builds"] >= majority:
                 matched.append("filter")
             matched.append("index")
@@ -159,6 +163,7 @@ def attribute_approximate(record: dict) -> dict:
                    "image": record["grid"]["image"], "pgvector_version": record.get("engine", {}).get("pgvector_version")},
         "misses": misses,
         "unstable": unstable,
+        "plan_misses": _plan_misses(record, settings),
         "by_cause": {r: sum(1 for m in misses if m["cause"] == r) for r in APPROXIMATE_RULES},
     }
 
@@ -224,4 +229,15 @@ def render_markdown(attribution: dict, limit: int = 20) -> str:
         if len(worst) > limit:
             lines.append(f"| ... {len(worst) - limit} more in the JSON record | | | | |")
         lines.append("")
+        if block["plan_misses"]:
+            lines += ["### Plan misses: builds that skipped the vector index", "",
+                      "These searches read every row: slow, but exact. They do not count as recall misses and say "
+                      "nothing about the index.", "",
+                      "| setting | commit | skipped builds | index recall measured |", "|---|---|---|---|"]
+            for p in block["plan_misses"][:limit]:
+                lines.append(f"| {p['setting']} | {p['commit'][:7]} | {len(p['skipped_builds'])} of {p['builds']} | "
+                             f"{'yes' if p['recall_measured'] else 'NO'} |")
+            if len(block["plan_misses"]) > limit:
+                lines.append(f"| ... {len(block['plan_misses']) - limit} more in the JSON record | | | |")
+            lines.append("")
     return "\n".join(lines)

@@ -19,7 +19,8 @@ build), even with parallel builds off and `setseed` fixed.
 - **Index-friendly query.** `ORDER BY embedding <=> q LIMIT n`, with no extra sort key,
   because pgvector uses the index only for that shape. Ties are broken after the fetch.
   `enable_seqscan` is off inside the query's transaction, and a plan check records any case
-  where the index was not used. M3a measures the index, not the planner's choice.
+  where the index was not used. M3a measures the index, not the planner's choice, so those
+  results stay in the record but are left out of the summaries (ADR 0010).
 - **Over-fetch to k distinct symbols.** Fetch `k × fetch_multiplier` rows, doubling up to
   `k × max_fetch_multiplier` until k distinct symbols appear. Without iterative scans, HNSW
   returns at most `ef_search` rows, so a short result is recorded as underfill.

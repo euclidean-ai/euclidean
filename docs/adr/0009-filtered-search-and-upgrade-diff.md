@@ -26,7 +26,9 @@ whether their filtered searches changed, and why.
   buckets can drop the label itself.
 - **Underfill:** fewer distinct symbols than k (or than the filtered exact result, when that
   is smaller).
-- **Plans:** each cell records the shape of `EXPLAIN (COSTS OFF)` for its query.
+- **Plans:** each cell records the shape of `EXPLAIN (COSTS OFF)` for its query. Builds that
+  skipped the vector index are left out of the summaries (ADR 0010), and the diff lists the
+  cells where that happened on either image.
 - **Modes the server lacks** (iterative modes before pgvector 0.8.0) are refused by the
   engine and listed as unsupported in the record, never silently run as something else.
 - **Upgrade diff** (`euclidean ann-diff`): only records from the same grid, manifest and

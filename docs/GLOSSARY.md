@@ -17,5 +17,8 @@
 - **Run record:** the JSON output of a run, byte-identical when rerun with the same inputs.
 - **Relevance miss:** a label that exact vector search does not put in the top k.
 - **Approximate miss:** a case whose approximate results missed part of the exact top k in
-  most builds of one setting. Missing in only a minority of builds is **build variance**.
+  most builds of one setting that used the index. Missing in only a minority of those builds
+  is **build variance**.
+- **Plan miss:** a query whose plan skipped the vector index. It reads every row, so it is
+  slow but exact. It is reported separately and is not a cause of lost recall.
 - **Cause:** the first rule (ADR 0010) that matches a miss; later matches are listed too.

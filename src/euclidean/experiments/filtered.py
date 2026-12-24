@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import statistics
 import time
 from pathlib import Path
 from typing import Literal
@@ -15,8 +14,8 @@ from euclidean.dataset.manifest import BenchmarkCase, Manifest, Split
 from euclidean.embed import EmbeddingCache
 from euclidean.engines.pg import ANN_INDEX, ITERATIVE_MODES, PgEngine, PgError, bucket_of, filter_sql
 from euclidean.eval.metrics import dedupe_ranked
-from euclidean.experiments.ann import (GridError, ImagePin, IndexBuild, _case_corpus, _label_metrics, _timing, overlap,
-                                       setting_key, spread)
+from euclidean.experiments.ann import (GridError, ImagePin, IndexBuild, _case_corpus, _label_metrics, _timing,
+                                       index_used_cases, overlap, setting_key, summarize_index_builds)
 from euclidean.run import RECORD_SCHEMA, _rounded, identifier_overlap
 from euclidean.search.methods import entry_document_id, numpy_exact
 
@@ -125,7 +124,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
     exact: dict[str, dict[str, dict]] = {}
     runs: dict[str, list[dict[str, dict]]] = {}
     plans: dict[str, set[str]] = {}
-    plan_misses: list[str] = []
+    plan_misses: list[dict] = []
     effective: dict[str, dict] = {}
     unsupported: set[str] = set()
     selectivity: dict[str, dict[str, float]] = {}
@@ -176,8 +175,9 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
                             first = queries[by_commit[commit][0].id]
                             plan = pg.ann_plan(build.kind, value, first, k * grid.fetch_multiplier, iterative, where)
                             plans.setdefault(key, set()).add(plan)
-                            if ANN_INDEX not in plan:
-                                plan_misses.append(f"{key} at {commit[:7]} build {r + 1}")
+                            index_used = ANN_INDEX in plan
+                            if not index_used:
+                                plan_misses.append({"setting": key, "commit": commit, "build": r + 1})
                             for case in by_commit[commit]:
                                 started = time.perf_counter()
                                 rows, fetched = pg.ann_search(build.kind, value, queries[case.id], k,
@@ -197,15 +197,14 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
                                 per_build[case.id] = {"metrics": _rounded(metrics), "rows": len(rows),
                                                       "fetch": fetched,
                                                       "reference_symbols": len(reference["top_symbols"]),
-                                                      "underfilled": len(symbols) < min(k, len(reference["top_symbols"]))}
+                                                      "underfilled": len(symbols) < min(k, len(reference["top_symbols"])),
+                                                      "index_used": index_used}
 
     cells: dict[str, dict] = {}
     for key, builds in sorted(runs.items()):
-        names = sorted({m for b in builds for c in b.values() for m in c["metrics"]})
-        means = [{m: statistics.fmean(c["metrics"][m] for c in b.values() if m in c["metrics"]) for m in names}
-                 for b in builds]
         cells[key] = {
-            "summary": {m: spread([mean[m] for mean in means]) for m in names},
+            "summary": summarize_index_builds(builds),
+            "index_used_cases": index_used_cases(builds),
             "empty_reference_cases": sum(c["reference_symbols"] == 0 for c in builds[0].values()),
             "underfilled_cases": [sum(c["underfilled"] for c in b.values()) for b in builds],
             "plans": sorted(plans[key]),
@@ -229,6 +228,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
             "approximate": "ORDER BY embedding <=> q LIMIT n with the filter in WHERE, enable_seqscan off",
             "ann_recall": "share of the filtered exact top-k that filtered approximate search returned",
             "empty_reference": "a case whose filter keeps no rows has no ann_recall; empty_reference_cases counts them",
+            "plan_misses": "builds whose plan skipped the vector index; exact, so left out of every summary",
             "underfilled": "fewer distinct symbols than k (or than the filtered exact result, if smaller)",
             "label_metrics": "only for filters that keep every Click chunk (none, target)",
             "iterative_default": "the 'default' mode sets nothing; effective_settings shows what the server used",

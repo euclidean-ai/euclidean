@@ -22,11 +22,15 @@ def _disjoint(a: dict, b: dict) -> bool:
     return a["max"] < b["min"] or b["max"] < a["min"]
 
 
+def _skips_index(cell: dict) -> bool:
+    return any(used < len(build) for used, build in zip(cell["index_used_cases"], cell["builds"]))
+
+
 def _case_ranges(cell: dict, metric: str) -> dict[str, tuple[float, float]]:
     per_case: dict[str, list[float]] = {}
     for build in cell["builds"]:
         for cid, result in build.items():
-            if metric in result["metrics"]:
+            if result["index_used"] and metric in result["metrics"]:
                 per_case.setdefault(cid, []).append(result["metrics"][metric])
     return {cid: (min(v), max(v)) for cid, v in per_case.items()}
 
@@ -58,6 +62,8 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
             "key": key,
             "metrics": metrics,
             "underfilled": {"a": ca["underfilled_cases"], "b": cb["underfilled_cases"]},
+            "index_used_cases": {"a": ca["index_used_cases"], "b": cb["index_used_cases"]},
+            "index_skipped": {"a": _skips_index(ca), "b": _skips_index(cb)},
             "plans_changed": plans_a != plans_b,
             "plans": {"a": plans_a, "b": plans_b} if plans_a != plans_b else None,
             "changed_cases": cases,
@@ -116,6 +122,13 @@ def render_markdown(diff: dict) -> str:
                      f"{x['b']['mean']:.3f} [{x['b']['min']:.3f}–{x['b']['max']:.3f}] | {x['delta']:+.3f} | "
                      f"{'yes' if x['changed'] else ''} | {'yes' if c['plans_changed'] else ''} | "
                      f"{', '.join(c['changed_cases'])} |")
+    skipped = [c for c in diff["cells"] if c["index_skipped"]["a"] or c["index_skipped"]["b"]]
+    if skipped:
+        lines += ["", "## Cells where a build skipped the vector index", "",
+                  "Skipped searches read every row: slow, but exact. The means above leave them out, so a cell whose "
+                  "counts differ compares different cases, and a cell with only zeros on one image has no mean.", "",
+                  f"| Cell | {a['image']} cases using the index, per build | {b['image']} |", "|---|---|---|"]
+        lines += [f"| {c['key']} | {c['index_used_cases']['a']} | {c['index_used_cases']['b']} |" for c in skipped]
     for side in ("only_in_a", "only_in_b"):
         if diff[side]:
             who = a["image"] if side == "only_in_a" else b["image"]
