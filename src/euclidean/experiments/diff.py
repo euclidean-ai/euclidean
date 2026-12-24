@@ -48,9 +48,11 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
         for name in sorted(set(ca["summary"]) & set(cb["summary"])):
             sa, sb = ca["summary"][name], cb["summary"][name]
             metrics[name] = {"a": sa, "b": sb, "delta": round(sb["mean"] - sa["mean"], 6), "changed": _disjoint(sa, sb)}
-        ra, rb = _case_ranges(ca, metric), _case_ranges(cb, metric)
-        cases = sorted(cid for cid in set(ra) & set(rb)
-                       if ra[cid][1] < rb[cid][0] or rb[cid][1] < ra[cid][0])
+        cases = []
+        if (metrics.get(metric) or {}).get("changed"):
+            ra, rb = _case_ranges(ca, metric), _case_ranges(cb, metric)
+            cases = sorted(cid for cid in set(ra) & set(rb)
+                           if ra[cid][1] < rb[cid][0] or rb[cid][1] < ra[cid][0])
         plans_a, plans_b = ca.get("plans"), cb.get("plans")
         cells.append({
             "key": key,

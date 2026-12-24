@@ -168,3 +168,18 @@ def test_a_filter_that_keeps_no_rows_reports_no_recall_instead_of_a_perfect_one(
     b = copy.deepcopy(record)
     b["grid"]["image"] = "other"
     assert diff_records(record, b)["summary"]["cells_changed"] == 0
+
+
+def test_changed_cases_are_listed_only_inside_changed_cells(filtered):
+    a, _ = run(filtered)
+    b = copy.deepcopy(a)
+    b["grid"]["image"] = "other"
+    key = "ivfflat lists=2 probes=2 filter=none iterative=off"
+    case = next(iter(b["cells"][key]["builds"][0]))
+    for build in b["cells"][key]["builds"]:
+        build[case]["metrics"]["ann_recall_symbols"] = -1.0
+    quiet = {c["key"]: c for c in diff_records(a, b)["cells"]}[key]
+    assert not quiet["metrics"]["ann_recall_symbols"]["changed"] and quiet["changed_cases"] == []
+    b["cells"][key]["summary"]["ann_recall_symbols"] = {"mean": -1.0, "min": -1.0, "max": -1.0}
+    loud = {c["key"]: c for c in diff_records(a, b)["cells"]}[key]
+    assert loud["metrics"]["ann_recall_symbols"]["changed"] and loud["changed_cases"] == [case]
