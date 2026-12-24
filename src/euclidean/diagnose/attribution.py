@@ -173,6 +173,8 @@ def _check_grid_records(manifest_bytes: bytes, split: Split, k: int, grid_record
 
 def build_attribution(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, cache: EmbeddingCache | None,
                       split: Split, k: int, grid_records: list[dict]) -> dict:
+    if k < 1:
+        raise ValueError("k must be >= 1")
     _check_grid_records(manifest_bytes, split, k, grid_records)
     out: dict = {
         "record_schema": RECORD_SCHEMA,

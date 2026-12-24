@@ -137,6 +137,12 @@ def test_grid_records_measured_under_other_conditions_are_refused(ann_world, cha
         build_attribution(ann_world["manifest"], b"m", ann_world["store"], None, Split.DEV, 3, [record])
 
 
+@pytest.mark.parametrize("k", [0, -1])
+def test_nonpositive_k_is_refused(ann_world, k):
+    with pytest.raises(ValueError, match="k must be >= 1"):
+        build_attribution(ann_world["manifest"], b"m", ann_world["store"], None, Split.DEV, k, [])
+
+
 def test_other_record_kinds_are_refused():
     with pytest.raises(ValueError, match="ann-grid or filtered-grid"):
         attribute_approximate({"kind": "attribution"})
