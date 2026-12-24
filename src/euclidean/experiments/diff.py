@@ -42,7 +42,8 @@ def diff_records(a: dict, b: dict, metric: str = "ann_recall_symbols") -> dict:
         if _get(a, path) != _get(b, path):
             raise DiffError(f"records differ in {'.'.join(path)}; only the image may differ")
     section = KINDS[a["kind"]]
-    if not any(metric in c["summary"] for r in (a, b) for c in r[section].values()):
+    if not any(metric in c["summary"] or any(metric in res["metrics"] for build in c["builds"] for res in build.values())
+               for r in (a, b) for c in r[section].values()):
         raise DiffError(f"metric {metric} is not in any cell of these records")
     exact_changed = sorted(cid for cid in set(a["exact"]) | set(b["exact"]) if a["exact"].get(cid) != b["exact"].get(cid))
     cells = []

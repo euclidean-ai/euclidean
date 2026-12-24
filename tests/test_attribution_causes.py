@@ -1,9 +1,11 @@
+import copy
+
 import pytest
 
 from euclidean.cli import format_ann_setting
 from euclidean.diagnose.attribution import attribute_approximate
 from euclidean.experiments.ann import GridSpec, run_ann_grid
-from euclidean.experiments.diff import diff_records, render_markdown
+from euclidean.experiments.diff import DiffError, diff_records, render_markdown
 from euclidean.experiments.filtered import FilteredGridSpec, run_filtered_grid
 
 HNSW = {"kind": "hnsw", "params": {"m": 4, "ef_construction": 16}}
@@ -116,3 +118,13 @@ def test_underfill_with_a_filter_is_a_filter_miss(ann_world):
     misses = attribute_approximate(run_grid(ann_world, "filtered-grid", 2))["misses"]
     filtered = [m for m in misses if " filter=target " in m["setting"]]
     assert filtered and {m["cause"] for m in filtered} == {"filter"}
+
+
+def test_diff_of_two_runs_that_skipped_every_index_compares_no_cells(world_without_index):
+    a = run_grid(world_without_index, "ann-grid", 40)
+    diff = diff_records(a, copy.deepcopy(a))
+    assert diff["summary"]["cells_compared"] == 0 and diff["summary"]["mean_delta"] is None
+    assert all(c["index_skipped"] == {"a": True, "b": True} for c in diff["cells"])
+    assert "## Cells where a build skipped the vector index" in render_markdown(diff)
+    with pytest.raises(DiffError, match="ann_recal_symbols"):
+        diff_records(a, copy.deepcopy(a), metric="ann_recal_symbols")
