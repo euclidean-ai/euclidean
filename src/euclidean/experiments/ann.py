@@ -205,6 +205,7 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
         "dataset": {"name": manifest.dataset.name, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                     "split": grid.split, "n_cases": len(cases)},
         "corpus": {"chunker": store.chunker, "distractors": distractor_key,
+                   "distractors_sha256": store.version_sha256(distractor_key),
                    "distractor_counts": distractor_info.get("counts", {}),
                    "distractor_skipped": distractor_info.get("skipped", []),
                    "click_versions": {c: store.version_sha256(c) for c in sorted(by_commit)},

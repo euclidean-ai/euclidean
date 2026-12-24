@@ -121,6 +121,33 @@ as mean and min–max. The same grid runs in GitHub Actions through the manual
 `M3a approximate search grid` workflow. Embedding runs once in its own job and is cached
 even when it fails or times out, so a rerun resumes where it stopped.
 
+### Filtered search and the upgrade diff (Module 3b)
+
+`euclidean filtered-grid` runs the same corpus with filters (only Click's files, or random
+buckets keeping 50%, 10% or 1% of rows) and each iterative-scan mode, recording effective
+settings, underfill and query plans. `euclidean ann-diff` compares two run records from the
+same grid on different pgvector versions:
+
+```
+uv run euclidean filtered-grid --image pgvector-0.8.7 --dsn ... --out runs/m3b-0.8.7.json
+uv run euclidean filtered-grid --image pgvector-1.0.0 --dsn ... --out runs/m3b-1.0.0.json
+uv run euclidean ann-diff runs/m3b-0.8.7.json runs/m3b-1.0.0.json --out runs/m3b-diff.md
+```
+
+### Miss attribution (Module 3c)
+
+`euclidean attribute` gives each miss a cause from fixed rules, with the evidence behind it
+and a suggested remedy. Relevance misses (labels exact search ranks below k) and approximate
+misses (cases where an index lost part of the exact top k) are reported separately:
+
+```
+uv run euclidean attribute --model bge-small --grid-record runs/m3a-pgvector-0.8.7.json \
+  --out runs/attribution.json --markdown runs/attribution.md
+```
+
+Misses no rule explains are marked `unexplained` for a person to review; the tool never
+changes a label.
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's

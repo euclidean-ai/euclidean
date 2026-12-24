@@ -15,6 +15,9 @@ search, Postgres full-text search and BM25 against labels taken from real fix co
 - `src/euclidean/search/`: tokenizer, BM25, baselines, retrieval methods.
 - `src/euclidean/engines/pg.py`: the Postgres and pgvector adapter. `src/euclidean/embed.py`:
   embedding models and cache.
+- `src/euclidean/experiments/`: approximate-search grids (`ann.py`), filtered grids
+  (`filtered.py`) and the upgrade diff (`diff.py`). `src/euclidean/diagnose/attribution.py`:
+  miss attribution rules (ADR 0010).
 - `src/euclidean/eval/metrics.py`: ranking metrics. `src/euclidean/run.py`: run records.
   `src/euclidean/cli.py`: the `euclidean` command.
 - `data/click/`: the Click benchmark manifest and review proposals. `scripts/`: dataset tools.
