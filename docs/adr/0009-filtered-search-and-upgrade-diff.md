@@ -33,6 +33,10 @@ whether their filtered searches changed, and why.
   corpus can be compared. A cell is "changed" only when the two images' min–max ranges
   across builds do not overlap. The diff also checks that the exact reference is identical,
   lists changed cases, plans and effective settings.
+- Changed cases are listed only inside cells that changed. Two runs on the same image (test
+  fixture, 2 builds each) flagged no cells but 2 cases whose per-build ranges did not overlap:
+  with few builds, case-level ranges are narrow enough for rebuild noise alone to separate
+  them. Judging case-level changes needs a same-image run as a noise baseline.
 - Same corpus, per-commit indexes, repeated builds and query shape as ADR 0008. Build
   settings are pgvector's defaults only (HNSW `m=16, ef_construction=64`; IVFFlat
   `lists=100`); the grid is `experiments/m3b/grid.yaml`.

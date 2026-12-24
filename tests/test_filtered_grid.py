@@ -138,3 +138,59 @@ def test_diff_of_a_label_metric_averages_only_cells_that_score_labels(filtered):
     scoring = [k for k, c in a["cells"].items() if "recall" in c["summary"]]
     assert 0 < len(scoring) < len(a["cells"])
     assert diff["summary"]["cells_compared"] == len(scoring) and diff["summary"]["mean_delta"] == 0.0
+
+
+def test_a_filter_that_keeps_no_rows_reports_no_recall_instead_of_a_perfect_one(ann_world):
+    from euclidean.diagnose.attribution import attribute_approximate
+
+    grid = FilteredGridSpec.model_validate(dict(
+        GRID, filters=[{"kind": "none"}, {"kind": "bucket", "percent": 1}],
+        images={"local": dict(GRID["images"]["local"], pgvector_version=ann_world["version"])}))
+    record, _ = run_filtered_grid(ann_world["manifest"], b"manifest", ann_world["store"], ann_world["spec"].key,
+                                  {"counts": ann_world["build"].counts}, ann_world["cache"], ann_world["pg"], grid,
+                                  "sha", "local")
+    empty = {cid for cid, refs in record["exact"].items() if not refs["bucket<1"]["top_symbols"]}
+    assert empty
+    for key, cell in record["cells"].items():
+        for build in cell["builds"]:
+            for cid, result in build.items():
+                assert result["reference_symbols"] == len(record["exact"][cid][key.split("filter=")[1].split()[0]]
+                                                          ["top_symbols"])
+                assert ("ann_recall_symbols" in result["metrics"]) == (result["reference_symbols"] > 0)
+        if "filter=bucket<1" in key:
+            assert cell["empty_reference_cases"] == len(empty)
+            if len(empty) == len(record["exact"]):
+                assert "ann_recall_symbols" not in cell["summary"]
+        else:
+            assert cell["empty_reference_cases"] == 0 and "ann_recall_symbols" in cell["summary"]
+    attribution = attribute_approximate(record)
+    assert not any("filter=bucket<1" in m["setting"] for m in attribution["misses"] + attribution["unstable"])
+    b = copy.deepcopy(record)
+    b["grid"]["image"] = "other"
+    assert diff_records(record, b)["summary"]["cells_changed"] == 0
+
+
+def test_changed_cases_are_listed_only_inside_changed_cells(filtered):
+    a, _ = run(filtered)
+    b = copy.deepcopy(a)
+    b["grid"]["image"] = "other"
+    key = "ivfflat lists=2 probes=2 filter=none iterative=off"
+    case = next(iter(b["cells"][key]["builds"][0]))
+    for build in b["cells"][key]["builds"]:
+        build[case]["metrics"]["ann_recall_symbols"] = -1.0
+    quiet = {c["key"]: c for c in diff_records(a, b)["cells"]}[key]
+    assert not quiet["metrics"]["ann_recall_symbols"]["changed"] and quiet["changed_cases"] == []
+    b["cells"][key]["summary"]["ann_recall_symbols"] = {"mean": -1.0, "min": -1.0, "max": -1.0}
+    loud = {c["key"]: c for c in diff_records(a, b)["cells"]}[key]
+    assert loud["metrics"]["ann_recall_symbols"]["changed"] and loud["changed_cases"] == [case]
+
+
+def test_cli_cell_line_without_recall():
+    from euclidean.cli import format_filtered_cell
+
+    empty = {"summary": {}, "underfilled_cases": 0, "empty_reference_cases": 3}
+    line = format_filtered_cell("k", empty)
+    assert "ann_recall n/a" in line and "empty_reference 3" in line
+    stats = {"mean": 0.5, "min": 0.25, "max": 1.0}
+    full = {"summary": {"ann_recall_symbols": stats}, "underfilled_cases": 1, "empty_reference_cases": 0}
+    assert "ann_recall 0.500 [0.250-1.000]" in format_filtered_cell("k", full)
