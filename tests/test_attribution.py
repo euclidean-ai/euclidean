@@ -94,15 +94,16 @@ def grid_record(kind, cells):
 
 def test_approximate_rules_filter_then_index_and_minority_is_unstable():
     out = attribute_approximate(grid_record("filtered-grid", {
-        "underfilled filter=none iterative=off": cell([0.5, 0.4, 0.5], [True, True, False]),
+        "underfilled filter=target iterative=off": cell([0.5, 0.4, 0.5], [True, True, False]),
+        "short filter=none iterative=off": cell([0.5, 0.4, 0.5], [True, True, False]),
         "lossy filter=none iterative=off": cell([0.9, 0.8, 1.0], [False, False, False]),
         "noisy filter=none iterative=off": cell([0.9, 1.0, 1.0], [False, False, False]),
         "clean filter=none iterative=off": cell([1.0, 1.0, 1.0], [False, False, False]),
     }))
     causes = {m["setting"].split(" ")[0]: [m["cause"], *m["also_matched"]] for m in out["misses"]}
-    assert causes == {"underfilled": ["filter", "index"], "lossy": ["index"]}
+    assert causes == {"underfilled": ["filter", "index"], "short": ["index"], "lossy": ["index"]}
     assert [u["setting"].split(" ")[0] for u in out["unstable"]] == ["noisy"]
-    assert out["by_cause"] == {"filter": 1, "index": 1} and set(out["by_cause"]) == set(APPROXIMATE_RULES)
+    assert out["by_cause"] == {"filter": 1, "index": 2} and set(out["by_cause"]) == set(APPROXIMATE_RULES)
     lossy = next(m for m in out["misses"] if m["setting"].startswith("lossy"))
     assert lossy["evidence"]["builds_missing"] == 2
     assert lossy["evidence"]["label_recall_exact"] == 1.0

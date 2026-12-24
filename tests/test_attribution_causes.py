@@ -6,7 +6,6 @@ from euclidean.experiments.ann import GridSpec, run_ann_grid
 from euclidean.experiments.diff import diff_records, render_markdown
 from euclidean.experiments.filtered import FilteredGridSpec, run_filtered_grid
 
-ISSUE = "https://github.com/euclidean-ai/euclidean/issues/13"
 HNSW = {"kind": "hnsw", "params": {"m": 4, "ef_construction": 16}}
 
 
@@ -105,7 +104,6 @@ def test_a_small_ef_search_underfills_without_a_filter(ann_world, kind):
     assert all(r["underfilled"] for r in case_results(record))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=f"underfill without a filter is called filter: {ISSUE}")
 @pytest.mark.parametrize("kind", ["ann-grid", "filtered-grid"])
 def test_underfill_without_a_filter_is_an_index_miss(ann_world, kind):
     misses = attribute_approximate(run_grid(ann_world, kind, 2))["misses"]

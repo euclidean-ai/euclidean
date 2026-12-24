@@ -29,6 +29,7 @@ CONVENTIONS = {
     "approximate": "cases whose approximate results missed part of the exact top k in most builds that used the index",
     "plan_misses": "builds whose plan skipped the vector index; they read every row, so they are slow but exact and "
                    "are left out of the miss rules; check the operator class, WHERE clause and planner settings",
+    "filter": "assigned only when the setting has a filter; a short result without one is an index miss",
     "rule_order": "the first matching rule is the cause; later matches are listed as also_matched",
     "ranks": "1-based position among distinct symbols; null when the method did not rank the symbol",
     "lexical_evidence": "BM25 reference (ident-v1 tokens) over the same chunks",
@@ -110,11 +111,19 @@ def _plan_misses(record: dict, settings: dict[str, dict]) -> list[dict]:
             for (setting, commit), numbers in sorted(skipped.items())]
 
 
-def _exact_metrics(record: dict, key: str, case_id: str) -> dict | None:
+def _filter_label(record: dict, key: str) -> str:
+    if record["kind"] == "ann-grid":
+        return "none"
+    match = re.search(r" filter=(.*) iterative=", key)
+    if match is None:
+        raise ValueError(f"filtered-grid setting {key!r} does not name its filter")
+    return match.group(1)
+
+
+def _exact_metrics(record: dict, filter_label: str, case_id: str) -> dict | None:
     exact = record["exact"].get(case_id, {})
     if record["kind"] == "filtered-grid":
-        match = re.search(r" filter=(.*) iterative=", key)
-        exact = exact.get(match.group(1), {}) if match else {}
+        exact = exact.get(filter_label, {})
     return exact.get("metrics")
 
 
@@ -124,6 +133,7 @@ def attribute_approximate(record: dict) -> dict:
     unstable = []
     for key, cell in sorted(settings.items()):
         builds = cell["builds"]
+        filter_label = _filter_label(record, key)
         for case_id in sorted(builds[0]):
             scored = [b[case_id] for b in builds
                       if case_id in b and "ann_recall_symbols" in b[case_id]["metrics"]]
@@ -144,7 +154,7 @@ def attribute_approximate(record: dict) -> dict:
                 "rows": [b["rows"] for b in per_build],
                 "fetch": [b["fetch"] for b in per_build],
             }
-            exact_metrics = _exact_metrics(record, key, case_id)
+            exact_metrics = _exact_metrics(record, filter_label, case_id)
             if exact_metrics and "recall" in per_build[0]["metrics"]:
                 evidence["label_recall_exact"] = exact_metrics["recall"]
                 evidence["label_recall_approximate"] = round(
@@ -153,7 +163,7 @@ def attribute_approximate(record: dict) -> dict:
                 unstable.append({"setting": key, "case": case_id, "evidence": evidence})
                 continue
             matched = []
-            if evidence["underfilled_builds"] >= majority:
+            if filter_label != "none" and evidence["underfilled_builds"] >= majority:
                 matched.append("filter")
             matched.append("index")
             misses.append({"setting": key, "case": case_id, "cause": matched[0], "also_matched": matched[1:],

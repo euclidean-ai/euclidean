@@ -23,8 +23,10 @@ Attribution has two separate reports, because they compare against different ref
 - **Approximate misses:** for each setting in an `ann-grid` or `filtered-grid` record, cases
   whose approximate results missed part of the exact top k in a majority of the builds that
   used the index. Rules:
-  1. `filter`: underfilled in a majority of those builds;
-  2. `index`: otherwise.
+  1. `filter`: the setting has a filter and the result was underfilled in a majority of those
+     builds;
+  2. `index`: otherwise. This includes underfill without a filter, which comes from a small
+     `ef_search` or `probes` (issue #13).
   Cases that missed in a minority of builds are listed as build variance, not as misses,
   because index builds are not deterministic (ADR 0008).
 - **Plan misses are not a cause** (issue #13). A query whose plan skips the vector index reads
@@ -50,6 +52,9 @@ Attribution has two separate reports, because they compare against different ref
 - Graded labels (roadmap M3c option) are not part of this change.
 
 ## Consequences
+- When a setting has a filter and its `ef_search` is also too small to return k rows without
+  one, the cause is still `filter`. Both explain the short result and the rule does not
+  separate them.
 - Settings with skipped builds are judged on fewer builds. The evidence shows how many
   (`builds`, `skipped_builds`), and each summary shows `index_used_cases` per build. When a
   build skipped the index for some commits only, its mean covers fewer cases than the others.
