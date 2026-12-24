@@ -264,6 +264,13 @@ def cmd_ann_grid(args: argparse.Namespace) -> int:
     return 0
 
 
+def format_filtered_cell(key: str, cell: dict) -> str:
+    s = cell["summary"].get("ann_recall_symbols")
+    recall = "ann_recall n/a" if s is None else f"ann_recall {s['mean']:.3f} [{s['min']:.3f}-{s['max']:.3f}]"
+    return (f"{key:<72} {recall}  underfilled {cell['underfilled_cases']}  "
+            f"empty_reference {cell['empty_reference_cases']}")
+
+
 def cmd_filtered_grid(args: argparse.Namespace) -> int:
     grid, grid_sha = load_filtered_grid(args.grid)
     spec = load_distractor_spec(args.distractors)
@@ -287,9 +294,7 @@ def cmd_filtered_grid(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8", newline="\n")
     for key, cell in record["cells"].items():
-        s = cell["summary"]["ann_recall_symbols"]
-        print(f"{key:<72} ann_recall {s['mean']:.3f} [{s['min']:.3f}-{s['max']:.3f}]  "
-              f"underfilled {cell['underfilled_cases']}")
+        print(format_filtered_cell(key, cell))
     if record["unsupported_cells"]:
         print(f"unsupported on this pgvector: {len(record['unsupported_cells'])} cells")
     print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")

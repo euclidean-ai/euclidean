@@ -183,3 +183,14 @@ def test_changed_cases_are_listed_only_inside_changed_cells(filtered):
     b["cells"][key]["summary"]["ann_recall_symbols"] = {"mean": -1.0, "min": -1.0, "max": -1.0}
     loud = {c["key"]: c for c in diff_records(a, b)["cells"]}[key]
     assert loud["metrics"]["ann_recall_symbols"]["changed"] and loud["changed_cases"] == [case]
+
+
+def test_cli_cell_line_without_recall():
+    from euclidean.cli import format_filtered_cell
+
+    empty = {"summary": {}, "underfilled_cases": 0, "empty_reference_cases": 3}
+    line = format_filtered_cell("k", empty)
+    assert "ann_recall n/a" in line and "empty_reference 3" in line
+    stats = {"mean": 0.5, "min": 0.25, "max": 1.0}
+    full = {"summary": {"ann_recall_symbols": stats}, "underfilled_cases": 1, "empty_reference_cases": 0}
+    assert "ann_recall 0.500 [0.250-1.000]" in format_filtered_cell("k", full)
