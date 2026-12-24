@@ -237,9 +237,10 @@ file with the same digests lets anyone rerun locally or in another CI system.
 1. **Data integrity:** the label is not in this corpus version, a vector is zero or
    malformed, or the model or dimension does not match.
 2. **Plan miss:** EXPLAIN shows a plan other than the one under test (for example an
-   operator/opclass mismatch).
-3. **Filter miss:** underfill (fewer than k rows) or scan budget exhausted (on 1.0, the
-   iterative scan reached `max_scan_tuples`).
+   operator/opclass mismatch). If that plan reads every row, the result is exact, so this is
+   a speed problem: it is reported apart from recall misses and is not a cause.
+3. **Filter miss:** underfill (fewer than k rows) in a search that has a filter, or scan
+   budget exhausted (on 1.0, the iterative scan reached `max_scan_tuples`).
 4. **Index miss:** the label is in the exact top k but not the approximate top k.
 5. **Chunking miss:** the label's chunk was cut at the embedding model's token limit, or
    split or merged badly.

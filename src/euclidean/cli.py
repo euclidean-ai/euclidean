@@ -227,6 +227,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def format_ann_setting(key: str, setting: dict, k: int) -> str:
+    s = setting["summary"]
+    if not s:
+        return f"{key:<44} ann_recall n/a  every build skipped the index"
+    return (f"{key:<44} ann_recall {s['ann_recall_symbols']['mean']:.3f} "
+            f"[{s['ann_recall_symbols']['min']:.3f}-{s['ann_recall_symbols']['max']:.3f}]  "
+            f"recall@{k} {s['recall']['mean']:.3f}  underfilled {setting['underfilled_cases']}")
+
+
 def cmd_ann_grid(args: argparse.Namespace) -> int:
     grid, grid_sha = load_grid(args.grid)
     spec = load_distractor_spec(args.distractors)
@@ -249,12 +258,9 @@ def cmd_ann_grid(args: argparse.Namespace) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8", newline="\n")
     for key, setting in record["settings"].items():
-        s = setting["summary"]
-        print(f"{key:<44} ann_recall {s['ann_recall_symbols']['mean']:.3f} "
-              f"[{s['ann_recall_symbols']['min']:.3f}-{s['ann_recall_symbols']['max']:.3f}]  "
-              f"recall@{grid.k} {s['recall']['mean']:.3f}  underfilled {setting['underfilled_cases']}")
+        print(format_ann_setting(key, setting, grid.k))
     if record["plan_misses"]:
-        print(f"plan misses (index not used): {len(record['plan_misses'])}")
+        print(f"builds that skipped the index, left out of the numbers above: {len(record['plan_misses'])}")
     print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
     if args.timings:
         conditions = {"platform": platform.platform(), "engine": record["engine"], "image": args.image,
@@ -295,6 +301,8 @@ def cmd_filtered_grid(args: argparse.Namespace) -> int:
     out.write_text(text, encoding="utf-8", newline="\n")
     for key, cell in record["cells"].items():
         print(format_filtered_cell(key, cell))
+    if record["plan_misses"]:
+        print(f"builds that skipped the index, left out of the numbers above: {len(record['plan_misses'])}")
     if record["unsupported_cells"]:
         print(f"unsupported on this pgvector: {len(record['unsupported_cells'])} cells")
     print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
