@@ -120,7 +120,10 @@ def attribute_approximate(record: dict) -> dict:
         builds = cell["builds"]
         majority = len(builds) // 2 + 1
         for case_id in sorted(builds[0]):
-            per_build = [b[case_id] for b in builds if case_id in b]
+            per_build = [b[case_id] for b in builds
+                         if case_id in b and "ann_recall_symbols" in b[case_id]["metrics"]]
+            if not per_build:
+                continue
             recalls = [b["metrics"]["ann_recall_symbols"] for b in per_build]
             missed = sum(1 for r in recalls if r < 1.0)
             if missed == 0:

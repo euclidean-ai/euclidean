@@ -186,22 +186,27 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
                                 query_ms.setdefault(key, []).append((time.perf_counter() - started) * 1000.0)
                                 symbols = dedupe_ranked(e.symbol_id for e, _ in rows)[:k]
                                 reference = exact[case.id][flt.label()]
-                                metrics = {"ann_recall_symbols": overlap(symbols, reference["top_symbols"]),
-                                           "ann_recall_chunks": overlap(
-                                               [entry_document_id(e, cache.template) for e, _ in rows[:k]],
-                                               reference["top_chunks"])}
+                                metrics = {}
+                                if reference["top_symbols"]:
+                                    metrics["ann_recall_symbols"] = overlap(symbols, reference["top_symbols"])
+                                    metrics["ann_recall_chunks"] = overlap(
+                                        [entry_document_id(e, cache.template) for e, _ in rows[:k]],
+                                        reference["top_chunks"])
                                 if flt.keeps_labels:
                                     metrics.update(_label_metrics(symbols, case, k))
                                 per_build[case.id] = {"metrics": _rounded(metrics), "rows": len(rows),
                                                       "fetch": fetched,
+                                                      "reference_symbols": len(reference["top_symbols"]),
                                                       "underfilled": len(symbols) < min(k, len(reference["top_symbols"]))}
 
     cells: dict[str, dict] = {}
     for key, builds in sorted(runs.items()):
-        names = sorted(next(iter(builds[0].values()))["metrics"])
-        means = [{m: statistics.fmean(c["metrics"][m] for c in b.values()) for m in names} for b in builds]
+        names = sorted({m for b in builds for c in b.values() for m in c["metrics"]})
+        means = [{m: statistics.fmean(c["metrics"][m] for c in b.values() if m in c["metrics"]) for m in names}
+                 for b in builds]
         cells[key] = {
             "summary": {m: spread([mean[m] for mean in means]) for m in names},
+            "empty_reference_cases": sum(c["reference_symbols"] == 0 for c in builds[0].values()),
             "underfilled_cases": [sum(c["underfilled"] for c in b.values()) for b in builds],
             "plans": sorted(plans[key]),
             "builds": [dict(sorted(b.items())) for b in builds],
@@ -223,6 +228,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
             "exact": "numpy inner product over the rows that pass the same filter; deterministic",
             "approximate": "ORDER BY embedding <=> q LIMIT n with the filter in WHERE, enable_seqscan off",
             "ann_recall": "share of the filtered exact top-k that filtered approximate search returned",
+            "empty_reference": "a case whose filter keeps no rows has no ann_recall; empty_reference_cases counts them",
             "underfilled": "fewer distinct symbols than k (or than the filtered exact result, if smaller)",
             "label_metrics": "only for filters that keep every Click chunk (none, target)",
             "iterative_default": "the 'default' mode sets nothing; effective_settings shows what the server used",
