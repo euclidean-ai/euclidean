@@ -133,6 +133,20 @@ uv run euclidean filtered-grid --image pgvector-1.0.0 --dsn ... --out runs/m3b-1
 uv run euclidean ann-diff runs/m3b-0.8.7.json runs/m3b-1.0.0.json --out runs/m3b-diff.md
 ```
 
+### Miss attribution (Module 3c)
+
+`euclidean attribute` gives each miss a cause from fixed rules, with the evidence behind it
+and a suggested remedy. Relevance misses (labels exact search ranks below k) and approximate
+misses (cases where an index lost part of the exact top k) are reported separately:
+
+```
+uv run euclidean attribute --model bge-small --grid-record runs/m3a-pgvector-0.8.7.json \
+  --out runs/attribution.json --markdown runs/attribution.md
+```
+
+Misses no rule explains are marked `unexplained` for a person to review; the tool never
+changes a label.
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's

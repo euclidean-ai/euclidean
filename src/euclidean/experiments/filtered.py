@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from euclidean.corpus.store import ChunkStore
 from euclidean.dataset.manifest import BenchmarkCase, Manifest, Split
 from euclidean.embed import EmbeddingCache
-from euclidean.engines.pg import ITERATIVE_MODES, PgEngine, PgError, bucket_of, filter_sql
+from euclidean.engines.pg import ANN_INDEX, ITERATIVE_MODES, PgEngine, PgError, bucket_of, filter_sql
 from euclidean.eval.metrics import dedupe_ranked
 from euclidean.experiments.ann import (GridError, ImagePin, IndexBuild, _case_corpus, _label_metrics, _timing, overlap,
                                        setting_key, spread)
@@ -125,6 +125,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
     exact: dict[str, dict[str, dict]] = {}
     runs: dict[str, list[dict[str, dict]]] = {}
     plans: dict[str, set[str]] = {}
+    plan_misses: list[str] = []
     effective: dict[str, dict] = {}
     unsupported: set[str] = set()
     selectivity: dict[str, dict[str, float]] = {}
@@ -173,8 +174,10 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
                             where = filter_sql(flt.kind, flt.percent)
                             per_build = runs.setdefault(key, [{} for _ in range(grid.repeats)])[r]
                             first = queries[by_commit[commit][0].id]
-                            plans.setdefault(key, set()).add(
-                                pg.ann_plan(build.kind, value, first, k * grid.fetch_multiplier, iterative, where))
+                            plan = pg.ann_plan(build.kind, value, first, k * grid.fetch_multiplier, iterative, where)
+                            plans.setdefault(key, set()).add(plan)
+                            if ANN_INDEX not in plan:
+                                plan_misses.append(f"{key} at {commit[:7]} build {r + 1}")
                             for case in by_commit[commit]:
                                 started = time.perf_counter()
                                 rows, fetched = pg.ann_search(build.kind, value, queries[case.id], k,
@@ -230,6 +233,7 @@ def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkSto
         "effective_settings": dict(sorted(effective.items())),
         "unsupported_cells": sorted(unsupported),
         "cells": cells,
+        "plan_misses": plan_misses,
     }
     timings = {"builds_ms": {b: _timing(v) for b, v in sorted(build_ms.items())},
                "queries_ms": {s: _timing(v) for s, v in sorted(query_ms.items())}}
