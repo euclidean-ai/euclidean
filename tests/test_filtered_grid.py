@@ -48,9 +48,9 @@ def test_filter_sql_accepts_only_known_shapes():
     assert filter_sql("none", None) == ""
     assert filter_sql("target", None) == "WHERE source = 'target'"
     assert filter_sql("bucket", 10) == "WHERE bucket < 10"
-    for kind, percent in (("bucket", None), ("bucket", 0), ("path", None)):
+    for filter_kind, bucket_percent in (("bucket", None), ("bucket", 0), ("path", None)):
         with pytest.raises(PgError):
-            filter_sql(kind, percent)
+            filter_sql(filter_kind, bucket_percent)
 
 
 @pytest.fixture

@@ -26,14 +26,14 @@ def bucket_of(document_id: str) -> int:
     return int(hashlib.sha256(document_id.encode("utf-8")).hexdigest()[:8], 16) % 100
 
 
-def filter_sql(kind: str, percent: int | None) -> str:
-    if kind == "none":
+def filter_sql(filter_kind: str, bucket_percent: int | None) -> str:
+    if filter_kind == "none":
         return ""
-    if kind == "target":
+    if filter_kind == "target":
         return "WHERE source = 'target'"
-    if kind == "bucket" and percent is not None and 1 <= int(percent) <= 99:
-        return f"WHERE bucket < {int(percent)}"
-    raise PgError(f"unknown filter {kind!r} with percent {percent!r}")
+    if filter_kind == "bucket" and bucket_percent is not None and 1 <= int(bucket_percent) <= 99:
+        return f"WHERE bucket < {int(bucket_percent)}"
+    raise PgError(f"unknown filter {filter_kind!r} with bucket percent {bucket_percent!r}")
 _VECTOR_INDEX = re.compile(r"\busing\s+(hnsw|ivfflat)\b", re.I)
 
 
