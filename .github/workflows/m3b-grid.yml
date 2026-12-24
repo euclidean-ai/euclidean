@@ -1,0 +1,129 @@
+name: M3b filtered search grid and upgrade diff
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EUCLIDEAN_MODEL_CACHE: .cache/models
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --all-extras --all-groups
+      - name: Restore embeddings from an earlier run, complete or partial
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/distractors
+            .cache/store
+            .cache/models
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-
+      - name: Clone Click
+        run: git clone -q https://github.com/pallets/click.git .cache/repos/click
+      - name: Build Click corpus versions
+        run: uv run euclidean build-corpus
+      - name: Fetch and chunk distractors
+        run: uv run euclidean build-distractors
+      - name: Embed corpus and queries
+        timeout-minutes: 330
+        run: uv run euclidean embed --model bge-small --distractors experiments/m3a/corpus.yaml
+      - name: Save embeddings, even after a failure or timeout
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/distractors
+            .cache/store
+            .cache/models
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  grid:
+    needs: embed
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: pgvector-0.8.7
+            ref: pgvector/pgvector@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+          - image: pgvector-1.0.0
+            ref: pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    services:
+      postgres:
+        image: ${{ matrix.ref }}
+        env:
+          POSTGRES_PASSWORD: euclidean
+          POSTGRES_DB: euclidean
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=1g
+          --health-cmd=pg_isready
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      EUCLIDEAN_DSN: postgresql://postgres:euclidean@localhost:5432/euclidean
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --all-extras --all-groups
+      - name: Restore this run's complete embeddings
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/distractors
+            .cache/store
+            .cache/models
+          key: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: m3a-embed-${{ hashFiles('experiments/m3a/corpus.yaml', 'data/click/manifest.yaml', 'uv.lock') }}-${{ github.run_id }}-
+          fail-on-cache-miss: true
+      - name: Run the registered filtered grid
+        run: >-
+          uv run euclidean filtered-grid --image ${{ matrix.image }}
+          --out runs/m3b-${{ matrix.image }}.json
+          --timings runs/m3b-${{ matrix.image }}-timings.json
+      - name: Upload run record and timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3b-${{ matrix.image }}
+          path: runs/
+          if-no-files-found: warn
+
+  diff:
+    needs: grid
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m3b-pgvector-*
+          path: runs
+          merge-multiple: true
+      - name: Diff 0.8.7 against 1.0.0
+        run: >-
+          uv run euclidean ann-diff runs/m3b-pgvector-0.8.7.json runs/m3b-pgvector-1.0.0.json
+          --out runs/m3b-upgrade-diff.md --json runs/m3b-upgrade-diff.json
+      - name: Upload the diff
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3b-upgrade-diff
+          path: |
+            runs/m3b-upgrade-diff.md
+            runs/m3b-upgrade-diff.json

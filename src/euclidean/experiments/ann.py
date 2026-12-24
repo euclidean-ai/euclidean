@@ -104,6 +104,18 @@ def spread(values: list[float]) -> dict[str, float]:
     return {"mean": round(statistics.fmean(values), 6), "min": round(min(values), 6), "max": round(max(values), 6)}
 
 
+def summarize_index_builds(builds: list[dict[str, dict]]) -> dict[str, dict[str, float]]:
+    measured = [[c["metrics"] for c in b.values() if c["index_used"]] for b in builds]
+    names = sorted({m for b in measured for metrics in b for m in metrics})
+    means = {m: [statistics.fmean(c[m] for c in b if m in c) for b in measured if any(m in c for c in b)]
+             for m in names}
+    return {m: spread(values) for m, values in means.items()}
+
+
+def index_used_cases(builds: list[dict[str, dict]]) -> list[int]:
+    return [sum(c["index_used"] for c in b.values()) for b in builds]
+
+
 def _timing(ms: list[float]) -> dict:
     ordered = sorted(ms)
     p95 = ordered[min(len(ordered) - 1, max(0, round(0.95 * len(ordered)) - 1))]
@@ -144,7 +156,7 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
 
     exact: dict[str, dict] = {}
     runs: dict[str, list[dict[str, dict]]] = {}
-    plan_misses: list[str] = []
+    plan_misses: list[dict] = []
     build_ms: dict[str, list[float]] = {}
     query_ms: dict[str, list[float]] = {}
     corpus_rows: dict[str, int] = {}
@@ -173,9 +185,10 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
                     key = setting_key(build, value)
                     per_build = runs.setdefault(key, [{} for _ in range(grid.repeats)])[r]
                     first = queries[by_commit[commit][0].id]
-                    if not pg.ann_plan_uses_index(build.kind, value, first, k * grid.fetch_multiplier,
-                                                  grid.iterative_scan):
-                        plan_misses.append(f"{key} at {commit[:7]} build {r + 1}")
+                    index_used = pg.ann_plan_uses_index(build.kind, value, first, k * grid.fetch_multiplier,
+                                                        grid.iterative_scan)
+                    if not index_used:
+                        plan_misses.append({"setting": key, "commit": commit, "build": r + 1})
                     for case in by_commit[commit]:
                         started = time.perf_counter()
                         rows, fetched = pg.ann_search(build.kind, value, queries[case.id], k, grid.fetch_multiplier,
@@ -187,14 +200,13 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
                         metrics["ann_recall_symbols"] = overlap(symbols, exact[case.id]["top_symbols"])
                         metrics["ann_recall_chunks"] = overlap(chunk_keys, exact[case.id]["top_chunks"])
                         per_build[case.id] = {"metrics": _rounded(metrics), "rows": len(rows), "fetch": fetched,
-                                              "underfilled": len(symbols) < k}
+                                              "underfilled": len(symbols) < k, "index_used": index_used}
 
     settings: dict[str, dict] = {}
     for key, builds in sorted(runs.items()):
-        names = sorted(next(iter(builds[0].values()))["metrics"])
-        means = [{m: statistics.fmean(c["metrics"][m] for c in b.values()) for m in names} for b in builds]
         settings[key] = {
-            "summary": {m: spread([mean[m] for mean in means]) for m in names},
+            "summary": summarize_index_builds(builds),
+            "index_used_cases": index_used_cases(builds),
             "underfilled_cases": [sum(c["underfilled"] for c in b.values()) for b in builds],
             "builds": [dict(sorted(b.items())) for b in builds],
         }
@@ -205,6 +217,7 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
         "dataset": {"name": manifest.dataset.name, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
                     "split": grid.split, "n_cases": len(cases)},
         "corpus": {"chunker": store.chunker, "distractors": distractor_key,
+                   "distractors_sha256": store.version_sha256(distractor_key),
                    "distractor_counts": distractor_info.get("counts", {}),
                    "distractor_skipped": distractor_info.get("skipped", []),
                    "click_versions": {c: store.version_sha256(c) for c in sorted(by_commit)},
@@ -218,6 +231,7 @@ def run_ann_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, d
             "ann_recall": "share of the exact top-k (symbols or chunks) that approximate search returned",
             "repeats": "each index is rebuilt per repeat; builds are not deterministic, so results vary",
             "iterative_scan": grid.iterative_scan,
+            "plan_misses": "builds whose plan skipped the vector index; exact, so left out of every summary",
         },
         "cases": {c.id: {"base_commit": c.base_commit or manifest.dataset.commit_sha,
                          "identifier_overlap": identifier_overlap(c), "label_incomplete": c.label_incomplete}

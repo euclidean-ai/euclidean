@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import hashlib
+import time
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from euclidean.corpus.store import ChunkStore
+from euclidean.dataset.manifest import BenchmarkCase, Manifest, Split
+from euclidean.embed import EmbeddingCache
+from euclidean.engines.pg import ANN_INDEX, ITERATIVE_MODES, PgEngine, PgError, bucket_of, filter_sql
+from euclidean.eval.metrics import dedupe_ranked
+from euclidean.experiments.ann import (GridError, ImagePin, IndexBuild, _case_corpus, _label_metrics, _timing,
+                                       index_used_cases, overlap, setting_key, summarize_index_builds)
+from euclidean.run import RECORD_SCHEMA, _rounded, identifier_overlap
+from euclidean.search.methods import entry_document_id, numpy_exact
+
+Mode = Literal["default", "off", "strict_order", "relaxed_order"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class FilterSpec(_Strict):
+    kind: Literal["none", "target", "bucket"]
+    percent: int | None = None
+
+    @model_validator(mode="after")
+    def _percent(self) -> "FilterSpec":
+        if (self.kind == "bucket") != (self.percent is not None):
+            raise ValueError("percent is required for a bucket filter and only for it")
+        if self.percent is not None and not 1 <= self.percent <= 99:
+            raise ValueError("bucket percent must be between 1 and 99")
+        return self
+
+    def label(self) -> str:
+        return f"bucket<{self.percent}" if self.kind == "bucket" else self.kind
+
+    @property
+    def keeps_labels(self) -> bool:
+        return self.kind in ("none", "target")
+
+
+class FilteredGridSpec(_Strict):
+    schema_version: Literal[1]
+    name: str
+    model: str
+    split: Literal["dev"]
+    k: int = Field(ge=1)
+    repeats: int = Field(ge=1)
+    fetch_multiplier: int = Field(ge=1)
+    max_fetch_multiplier: int = Field(ge=1)
+    maintenance_work_mem: str
+    images: dict[str, ImagePin] = Field(min_length=1)
+    builds: list[IndexBuild] = Field(min_length=1)
+    filters: list[FilterSpec] = Field(min_length=1)
+    iterative_modes: dict[Literal["hnsw", "ivfflat"], list[Mode]]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "FilteredGridSpec":
+        if self.max_fetch_multiplier < self.fetch_multiplier:
+            raise ValueError("max_fetch_multiplier must be at least fetch_multiplier")
+        labels = [b.label() for b in self.builds]
+        if len(labels) != len(set(labels)):
+            raise ValueError("builds must not repeat")
+        if len({f.label() for f in self.filters}) != len(self.filters):
+            raise ValueError("filters must not repeat")
+        for kind in {b.kind for b in self.builds}:
+            modes = self.iterative_modes.get(kind)
+            if not modes:
+                raise ValueError(f"iterative_modes has no entry for {kind}")
+            bad = [m for m in modes if m != "default" and m not in ITERATIVE_MODES[kind]]
+            if bad:
+                raise ValueError(f"{kind} does not support iterative scan modes {bad}")
+        return self
+
+
+def load_filtered_grid(path: str | Path) -> tuple[FilteredGridSpec, str]:
+    try:
+        raw = Path(path).read_bytes()
+        return FilteredGridSpec.model_validate(yaml.safe_load(raw)), hashlib.sha256(raw).hexdigest()
+    except FileNotFoundError as exc:
+        raise GridError(f"grid not found: {path}") from exc
+    except (yaml.YAMLError, ValidationError) as exc:
+        raise GridError(f"grid {path} is invalid:\n{exc}") from exc
+
+
+def cell_key(build: IndexBuild, value: int, flt: FilterSpec, mode: str) -> str:
+    return f"{setting_key(build, value)} filter={flt.label()} iterative={mode}"
+
+
+def _passes(flt: FilterSpec, is_target: bool, bucket: int) -> bool:
+    if flt.kind == "none":
+        return True
+    if flt.kind == "target":
+        return is_target
+    return bucket < flt.percent
+
+
+def run_filtered_grid(manifest: Manifest, manifest_bytes: bytes, store: ChunkStore, distractor_key: str,
+                      distractor_info: dict, cache: EmbeddingCache, pg: PgEngine, grid: FilteredGridSpec,
+                      grid_sha: str, image: str) -> tuple[dict, dict]:
+    if image not in grid.images:
+        raise GridError(f"image {image!r} is not in the grid; choose one of {sorted(grid.images)}")
+    pin = grid.images[image]
+    info = pg.info()
+    if info["pgvector_version"] != pin.pgvector_version:
+        raise PgError(f"database reports pgvector {info['pgvector_version']}, but {image} pins {pin.pgvector_version}")
+    cases = manifest.scored_cases(Split(grid.split))
+    if not cases:
+        raise GridError(f"no reviewed cases in split {grid.split}")
+    k = grid.k
+    iterative_ok = pg.supports_iterative_scan()
+    distractors = store.version(distractor_key)
+    by_commit: dict[str, list[BenchmarkCase]] = {}
+    for case in cases:
+        by_commit.setdefault(case.base_commit or manifest.dataset.commit_sha, []).append(case)
+
+    exact: dict[str, dict[str, dict]] = {}
+    runs: dict[str, list[dict[str, dict]]] = {}
+    plans: dict[str, set[str]] = {}
+    plan_misses: list[dict] = []
+    effective: dict[str, dict] = {}
+    unsupported: set[str] = set()
+    selectivity: dict[str, dict[str, float]] = {}
+    query_ms: dict[str, list[float]] = {}
+    build_ms: dict[str, list[float]] = {}
+
+    for commit in sorted(by_commit):
+        entries = _case_corpus(store, commit, distractors)
+        targets = frozenset(e.path for e in store.version(commit))
+        doc_ids = [entry_document_id(e, cache.template) for e in entries]
+        buckets = [bucket_of(d) for d in doc_ids]
+        is_target = [e.path in targets for e in entries]
+        vectors = cache.documents.get(doc_ids)
+        pg.load_ann_corpus(cache.spec.dim, list(zip(entries, vectors)), targets, buckets)
+        masks = {f.label(): np.array([_passes(f, t, b) for t, b in zip(is_target, buckets)]) for f in grid.filters}
+        selectivity[commit] = {name: round(float(m.mean()), 6) for name, m in sorted(masks.items())}
+        queries = {c.id: cache.query_vector(c.query) for c in by_commit[commit]}
+        for case in by_commit[commit]:
+            exact[case.id] = {}
+            for flt in grid.filters:
+                mask = masks[flt.label()]
+                kept = [e for e, m in zip(entries, mask) if m]
+                ranked = numpy_exact(kept, vectors[mask], queries[case.id])
+                symbols = dedupe_ranked(e.symbol_id for e, _ in ranked)[:k]
+                cell = {"top_symbols": symbols,
+                        "top_chunks": [entry_document_id(e, cache.template) for e, _ in ranked[:k]]}
+                if flt.keeps_labels:
+                    cell["metrics"] = _rounded(_label_metrics(symbols, case, k))
+                exact[case.id][flt.label()] = cell
+        for build in grid.builds:
+            modes = grid.iterative_modes[build.kind]
+            for r in range(grid.repeats):
+                started = time.perf_counter()
+                pg.build_ann_index(build.kind, build.params, grid.maintenance_work_mem)
+                build_ms.setdefault(build.label(), []).append((time.perf_counter() - started) * 1000.0)
+                for value in build.query_values:
+                    for mode in modes:
+                        iterative = None if mode == "default" else mode
+                        if mode not in ("default", "off") and not iterative_ok:
+                            unsupported.update(cell_key(build, value, f, mode) for f in grid.filters)
+                            continue
+                        effective.setdefault(f"{setting_key(build, value)} iterative={mode}",
+                                             pg.effective_settings(build.kind, value, iterative))
+                        for flt in grid.filters:
+                            key = cell_key(build, value, flt, mode)
+                            where = filter_sql(flt.kind, flt.percent)
+                            per_build = runs.setdefault(key, [{} for _ in range(grid.repeats)])[r]
+                            first = queries[by_commit[commit][0].id]
+                            plan = pg.ann_plan(build.kind, value, first, k * grid.fetch_multiplier, iterative, where)
+                            plans.setdefault(key, set()).add(plan)
+                            index_used = ANN_INDEX in plan
+                            if not index_used:
+                                plan_misses.append({"setting": key, "commit": commit, "build": r + 1})
+                            for case in by_commit[commit]:
+                                started = time.perf_counter()
+                                rows, fetched = pg.ann_search(build.kind, value, queries[case.id], k,
+                                                              grid.fetch_multiplier, grid.max_fetch_multiplier,
+                                                              iterative, where)
+                                query_ms.setdefault(key, []).append((time.perf_counter() - started) * 1000.0)
+                                symbols = dedupe_ranked(e.symbol_id for e, _ in rows)[:k]
+                                reference = exact[case.id][flt.label()]
+                                metrics = {}
+                                if reference["top_symbols"]:
+                                    metrics["ann_recall_symbols"] = overlap(symbols, reference["top_symbols"])
+                                    metrics["ann_recall_chunks"] = overlap(
+                                        [entry_document_id(e, cache.template) for e, _ in rows[:k]],
+                                        reference["top_chunks"])
+                                if flt.keeps_labels:
+                                    metrics.update(_label_metrics(symbols, case, k))
+                                per_build[case.id] = {"metrics": _rounded(metrics), "rows": len(rows),
+                                                      "fetch": fetched,
+                                                      "reference_symbols": len(reference["top_symbols"]),
+                                                      "underfilled": len(symbols) < min(k, len(reference["top_symbols"])),
+                                                      "index_used": index_used}
+
+    cells: dict[str, dict] = {}
+    for key, builds in sorted(runs.items()):
+        cells[key] = {
+            "summary": summarize_index_builds(builds),
+            "index_used_cases": index_used_cases(builds),
+            "empty_reference_cases": sum(c["reference_symbols"] == 0 for c in builds[0].values()),
+            "underfilled_cases": [sum(c["underfilled"] for c in b.values()) for b in builds],
+            "plans": sorted(plans[key]),
+            "builds": [dict(sorted(b.items())) for b in builds],
+        }
+    record = {
+        "record_schema": RECORD_SCHEMA,
+        "kind": "filtered-grid",
+        "grid": {"name": grid.name, "sha256": grid_sha, "image": image, "digest": pin.digest},
+        "dataset": {"name": manifest.dataset.name, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                    "split": grid.split, "n_cases": len(cases)},
+        "corpus": {"chunker": store.chunker, "distractors": distractor_key,
+                   "distractors_sha256": store.version_sha256(distractor_key),
+                   "distractor_counts": distractor_info.get("counts", {}),
+                   "click_versions": {c: store.version_sha256(c) for c in sorted(by_commit)},
+                   "selectivity": selectivity},
+        "engine": info,
+        "k": k,
+        "conventions": {
+            "exact": "numpy inner product over the rows that pass the same filter; deterministic",
+            "approximate": "ORDER BY embedding <=> q LIMIT n with the filter in WHERE, enable_seqscan off",
+            "ann_recall": "share of the filtered exact top-k that filtered approximate search returned",
+            "empty_reference": "a case whose filter keeps no rows has no ann_recall; empty_reference_cases counts them",
+            "plan_misses": "builds whose plan skipped the vector index; exact, so left out of every summary",
+            "underfilled": "fewer distinct symbols than k (or than the filtered exact result, if smaller)",
+            "label_metrics": "only for filters that keep every Click chunk (none, target)",
+            "iterative_default": "the 'default' mode sets nothing; effective_settings shows what the server used",
+        },
+        "cases": {c.id: {"base_commit": c.base_commit or manifest.dataset.commit_sha,
+                         "identifier_overlap": identifier_overlap(c)} for c in sorted(cases, key=lambda c: c.id)},
+        "exact": dict(sorted(exact.items())),
+        "effective_settings": dict(sorted(effective.items())),
+        "unsupported_cells": sorted(unsupported),
+        "cells": cells,
+        "plan_misses": plan_misses,
+    }
+    timings = {"builds_ms": {b: _timing(v) for b, v in sorted(build_ms.items())},
+               "queries_ms": {s: _timing(v) for s, v in sorted(query_ms.items())}}
+    return record, timings

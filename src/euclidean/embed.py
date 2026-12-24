@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -156,8 +157,9 @@ class EmbeddingCache:
         self.queries = _Matrix(base / "queries", spec.dim)
 
     def ensure_documents(self, items: dict[str, str], embedder: Embedder, batch: int = 64,
-                         flush_every: int = 4096) -> int:
-        todo = self.documents.missing(list(items))
+                         flush_every: int = 4096, progress: Callable[[int, int], None] | None = None) -> int:
+        todo = sorted(self.documents.missing(list(items)), key=lambda k: (len(items[k]), k))
+        done = 0
         keys: list[str] = []
         vectors: list[np.ndarray] = []
         truncated: list[bool | None] = []
@@ -169,7 +171,10 @@ class EmbeddingCache:
             truncated.extend(embedder.truncated(texts))
             if len(keys) >= flush_every or start + batch >= len(todo):
                 self.documents.add(keys, np.concatenate(vectors), truncated)
+                done += len(keys)
                 keys, vectors, truncated = [], [], []
+                if progress:
+                    progress(done, len(todo))
         return len(todo)
 
     def ensure_queries(self, texts: list[str], embedder: Embedder) -> int:

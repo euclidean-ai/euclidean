@@ -1,0 +1,37 @@
+schema_version: 1
+name: m3b-filtered-search
+model: bge-small
+split: dev
+k: 10
+repeats: 3
+fetch_multiplier: 4
+max_fetch_multiplier: 32
+maintenance_work_mem: 1GB
+images:
+  pgvector-0.8.7:
+    image: pgvector/pgvector:0.8.7-pg17
+    digest: sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    pgvector_version: 0.8.7
+  pgvector-1.0.0:
+    image: pgvector/pgvector:1.0.0-pg17
+    digest: sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    pgvector_version: 1.0.0
+builds:
+- kind: hnsw
+  params: {m: 16, ef_construction: 64}
+  query_values: [40, 200]
+- kind: ivfflat
+  params: {lists: 100}
+  query_values: [1, 10]
+filters:
+- kind: none
+- kind: target
+- kind: bucket
+  percent: 50
+- kind: bucket
+  percent: 10
+- kind: bucket
+  percent: 1
+iterative_modes:
+  hnsw: [default, "off", strict_order, relaxed_order]
+  ivfflat: [default, "off", relaxed_order]
