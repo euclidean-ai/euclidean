@@ -5,7 +5,8 @@ Ownership rule:
   up miner fixes. A candidate is dropped only if this run examined its commit
   and no longer produces it. A run that stops early (--max-cases, a crash, a
   rate limit) sees only part of the history; not seeing a case is not
-  evidence that it is invalid, so unexamined candidates are kept.
+  evidence that it is invalid, so unexamined candidates are kept. A candidate
+  whose query a person rewrote keeps that query, its source and its notes.
 - 'reviewed' and 'rejected' cases belong to a person. A re-run never changes
   them. If the miner no longer produces one, it is kept and reported.
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 HUMAN_OWNED = {"reviewed", "rejected"}
+REWRITTEN = "author_rewrite"
 
 
 @dataclass
@@ -54,6 +56,8 @@ def merge_cases(existing: list[dict], mined: list[dict], scanned: set[str]) -> M
             result.cases.append(prev)
             result.kept.append(cid)
         else:
+            if prev.get("query_source") == REWRITTEN:
+                case = {**case, **{k: prev[k] for k in ("query", "query_source", "notes") if k in prev}}
             result.cases.append(case)
             result.refreshed.append(cid)
 
