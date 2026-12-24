@@ -201,6 +201,9 @@ def mine_cases(repo: GitRepo, spec: MineSpec, queries: GitHubQueries | CommitMes
             break
         case_id = f"{spec.case_prefix}-{sha[:7]}"
         result.scanned.add(case_id)
+        if not repo.has_parent(sha):
+            result.skipped.append(f"{sha[:7]} {subject}: no parent commit in this clone")
+            continue
         labels = fix_labels(repo, sha, files)
         kept_files, symbols = labels.labels.files, labels.labels.symbols
         if not kept_files or not symbols:

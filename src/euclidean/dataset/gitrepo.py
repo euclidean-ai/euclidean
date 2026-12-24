@@ -23,6 +23,9 @@ class GitRepo:
     def resolve(self, ref: str) -> str:
         return self._git("rev-parse", ref).strip()
 
+    def has_parent(self, sha: str) -> bool:
+        return len(self._git("rev-list", "--parents", "-n", "1", sha).split()) > 1
+
     def list_files(self, sha: str) -> set[str]:
         return set(self._git("ls-tree", "-r", "--name-only", sha).splitlines())
 

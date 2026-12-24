@@ -92,6 +92,18 @@ def test_commit_message_mining_labels_the_parent_and_flags_leakage(project):
     assert any("too short" in s for s in result.skipped)
 
 
+def test_mining_skips_a_matching_root_commit_and_keeps_newer_cases(tmp_path):
+    repo = tmp_path / "root"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    root = commit(repo, {"src/pkg/core.py": BEFORE}, "fix: initial parse behaviour\n\nparse() existed already.")
+    newer = commit(repo, {"src/pkg/core.py": BEFORE.replace("return value", "return value.strip()")},
+                   "fix: parse keeps surrounding whitespace\n\nparse() returned ' a ' for input ' a '.")
+    result = mine_cases(GitRepo(repo), spec(), CommitMessageQueries(GitRepo(repo)))
+    assert [c["id"] for c in result.cases] == [f"proj-{newer[:7]}"]
+    assert any(s.startswith(root[:7]) and "no parent commit" in s for s in result.skipped)
+
+
 def test_max_cases_bounds_mining(project):
     repo, _ = project
     assert len(mine_cases(GitRepo(repo), spec(max_cases=1), CommitMessageQueries(GitRepo(repo))).cases) == 1
