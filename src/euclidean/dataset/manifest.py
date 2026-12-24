@@ -38,14 +38,17 @@ class LabelSource(str, Enum):
 class QuerySource(str, Enum):
     """Where the query text came from. Independent of where the labels came from.
 
-    Report scores per query source: if pr_text cases score much higher, the
-    difference is leakage, not retrieval quality.
+    Queries taken from a fix must be rewritten before a case is reviewed.
+    Scores remain grouped by query source.
     """
     ISSUE_CLOSES = "issue_closes"      # issue the fix PR says it closes
     ISSUE_MENTIONS = "issue_mentions"  # issue the fix PR only mentions; check it by hand
     PR_TEXT = "pr_text"                # PR text; often names the fixed code (leakage)
     AUTHOR_REWRITE = "author_rewrite"  # symptom-only text written by a person
     COMMIT_MESSAGE = "commit_message"  # the fix commit's message; describes the fix (leakage)
+
+
+LEAKAGE_RISK_SOURCES = frozenset({QuerySource.PR_TEXT, QuerySource.COMMIT_MESSAGE})
 
 
 class ReviewStatus(str, Enum):
@@ -148,8 +151,8 @@ class BenchmarkCase(_Strict):
                 raise ValueError("a fix_commit case needs fix_commit and base_commit")
             if self.fix_commit == self.base_commit:
                 raise ValueError("base_commit must be the parent of fix_commit, not the same commit")
-        if self.status == ReviewStatus.REVIEWED and self.query_source == QuerySource.PR_TEXT:
-            raise ValueError("a reviewed case cannot use a pr_text query (it leaks the fix); "
+        if self.status == ReviewStatus.REVIEWED and self.query_source in LEAKAGE_RISK_SOURCES:
+            raise ValueError(f"a reviewed case cannot use a {self.query_source.value} query (it leaks the fix); "
                              "rewrite it (author_rewrite) or reject the case")
         return self
 

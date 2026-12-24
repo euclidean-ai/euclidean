@@ -22,8 +22,8 @@ proposals that a named person applies with `scripts/apply_review.py`.
   - GitHub (`--github owner/name`): the existing issue-first logic, moved unchanged.
     Responses are cached per repository under `.cache/github/owner__name/`.
   - Commit messages (default, offline): `query_source: commit_message`, flagged as a
-    leakage risk, because a commit message describes the fix. Scores are already reported
-    per query source, so leakage shows up as a gap.
+    leakage risk, because a commit message describes the fix. Both commit-message and
+    PR-text queries must be rewritten before a case can be reviewed.
 - **Stricter candidate rules for new repositories** (`strict_subject`, on by default): the
   grep must match the subject line (not only the body), and Conventional Commit types that
   are not fixes (`feat`, `refactor`, `perf`, `docs`, `chore`, ...) are skipped. The default
@@ -35,6 +35,12 @@ proposals that a named person applies with `scripts/apply_review.py`.
   The command refuses piped input, so a script or agent cannot feed it decisions. Each
   decision is validated and saved immediately (temp file, then rename), so quitting or a
   crash loses at most the current answer.
+
+- **Dataset lint:** `euclidean lint` checks the manifest schema, warns about fix-derived
+  candidate queries, exact relevant file/symbol mentions and duplicate normalized queries
+  (including across splits). Rejected cases are excluded. Warnings never prove leakage
+  or change a case; `--strict` fails on warnings. Use this for dataset quality checks,
+  never to tune retrieval on heldout cases.
 
 ## Evidence (2026-12-23)
 - Click: the old script and the wrapper wrote byte-identical manifests (sha256 `2b2bbe51…`)

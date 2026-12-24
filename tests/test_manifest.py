@@ -75,6 +75,7 @@ def test_only_reviewed_cases_are_scored(tmp_path):
         (lambda d: d["cases"][0].update(status="approved"), "status"),
         (lambda d: d["cases"][0].update(extra_field=1), "extra"),
         (lambda d: d["cases"][0].update(query_source="pr_text"), "pr_text query"),
+        (lambda d: d["cases"][0].update(query_source="commit_message"), "commit_message query"),
         (lambda d: d["cases"][0].pop("query_source"), "query_source"),
         (lambda d: d["cases"][1].update(status="reviewed"), "share the query source"),
         (lambda d: d["cases"][0].update(split="heldout" if d["cases"][0]["split"] == "dev" else "dev"), "hash split"),
@@ -135,3 +136,11 @@ def test_check_case_names_the_base_commit(tmp_path):
     m = load_manifest(write(tmp_path, BASE))
     problems = check_case(m.cases[0], repo_files=set(), repo_symbols=set())
     assert problems and all("its base commit" in p for p in problems)
+
+
+@pytest.mark.parametrize("source", ["pr_text", "commit_message"])
+@pytest.mark.parametrize("status", ["candidate", "rejected"])
+def test_fix_queries_can_be_retained_without_scoring(tmp_path, source, status):
+    data = copy.deepcopy(BASE)
+    data["cases"][1].update(query_source=source, status=status)
+    assert load_manifest(write(tmp_path, data)).cases[1].query_source.value == source

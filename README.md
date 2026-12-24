@@ -159,14 +159,23 @@ Mine candidate cases from fix commits, review them yourself, then run the same m
 ```
 uv run euclidean mine --repo ../yourproject --name yourproject --glob 'src/yourpkg/**/*.py'
 uv run euclidean review --manifest data/yourproject/manifest.yaml --reviewer "Your Name"
+uv run euclidean lint --manifest data/yourproject/manifest.yaml
 uv run euclidean build-corpus --repo ../yourproject --manifest data/yourproject/manifest.yaml
 uv run euclidean run --manifest data/yourproject/manifest.yaml --method bm25 --method random
 ```
 
 Without `--github owner/name`, queries come from commit messages. They describe the fix and
-leak the answer, so `review` lets you rewrite each one as a symptom-only query. Only cases a
-person accepts are scored. Mining starts at `--pin` (default HEAD), skips lint, typo and
+risk leaking the answer. Both commit-message and PR-text queries must be rewritten as
+symptom-only queries before acceptance. Only cases a person accepts are scored. Mining starts at `--pin` (default HEAD), skips lint, typo and
 non-fix Conventional Commits, and keeps changes of 1–3 matching files.
+
+The read-only `lint` command validates the schema and warns about fix-derived candidate
+queries, exact label-name mentions (file paths, file names, and symbols), and duplicate
+query text after case and whitespace normalization. These warnings are evidence for human
+review, not proof of leakage. Rejected cases are excluded. Use lint during dataset
+preparation, not to tune retrieval against heldout cases. Exit codes: 0 for a valid
+manifest, 1 for warnings with `--strict`, 2 for an invalid manifest or input error.
+Lint never changes a label, query, status, or split.
 
 ## Principles
 

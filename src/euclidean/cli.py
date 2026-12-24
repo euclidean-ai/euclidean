@@ -19,6 +19,7 @@ from euclidean.corpus.distractors import (DistractorError, build_distractors, di
 from euclidean.corpus.document import DOCUMENT_TEMPLATE
 from euclidean.corpus.store import ChunkStore, Entry, StoreError, build_version
 from euclidean.dataset.gitrepo import GitRepo
+from euclidean.dataset.lint import lint_manifest
 from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Split, load_manifest
 from euclidean.dataset.mining import (CommitMessageQueries, GitHubQueries, MineSpec, MiningError,
                                       dataset_entry, dump_manifest, mine_cases, write_manifest)
@@ -276,6 +277,15 @@ def cmd_ann_grid(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_lint(args: argparse.Namespace) -> int:
+    manifest = load_manifest(args.manifest)
+    findings = lint_manifest(manifest)
+    for finding in findings:
+        print(f"warning [{finding.code}] {finding.case_id}: {finding.message}")
+    print(f"lint: {len(findings)} warnings")
+    return 1 if args.strict and findings else 0
+
+
 def cmd_mine(args: argparse.Namespace) -> int:
     repo = GitRepo(args.repo)
     pin = repo.resolve(args.pin)
@@ -448,6 +458,10 @@ def parser() -> argparse.ArgumentParser:
     a.add_argument("--out", required=True)
     a.add_argument("--timings")
     a.set_defaults(func=cmd_ann_grid)
+    li = sub.add_parser("lint", help="check benchmark data for possible leakage")
+    li.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    li.add_argument("--strict", action="store_true", help="exit nonzero on warnings")
+    li.set_defaults(func=cmd_lint)
     mi = sub.add_parser("mine")
     mi.add_argument("--repo", required=True)
     mi.add_argument("--name", required=True)

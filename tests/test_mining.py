@@ -187,16 +187,17 @@ def test_terminal_review_records_decisions_rewrites_and_saves_each_step(project,
     assert any("at least 10 characters" in s for s in said) and any("type a, r, w, s or q" in s for s in said)
 
 
-def test_terminal_review_stays_on_the_case_when_accepting_breaks_the_schema(project, tmp_path):
+@pytest.mark.parametrize("source", ["pr_text", "commit_message"])
+def test_terminal_review_stays_on_the_case_when_accepting_breaks_the_schema(project, tmp_path, source):
     data = reviewable(project, tmp_path)
     first, second = [c["id"] for c in data["cases"]]
-    data["cases"][0]["query_source"] = "pr_text"
+    data["cases"][0]["query_source"] = source
     said = []
     result = review_at_terminal(
         data, "Han", "2026-12-23",
         scripted(["a", "w", "parse() keeps spaces around the value", "a", "s"]),
         said.append, lambda d: Manifest.model_validate(d))
-    assert any(s.startswith("not saved:") and "pr_text" in s for s in said)
+    assert any(s.startswith("not saved:") and source in s for s in said)
     assert result.reviewed == [first] and result.rewritten == [first] and result.skipped == [second]
     assert data["cases"][0]["status"] == "reviewed" and data["cases"][0]["query_source"] == "author_rewrite"
     assert data["cases"][0]["notes"].count("reviewed at the terminal") == 1
