@@ -35,3 +35,24 @@ filters:
 iterative_modes:
   hnsw: [default, "off", strict_order, relaxed_order]
   ivfflat: [default, "off", relaxed_order]
+hypothesis:
+  id: H1
+  image: pgvector-1.0.0
+  commit: 08a7bc6d2a2af02268b09b3b5fd8079546c81c03
+  seed: 20261225
+  corpus_queries: 200
+  target_queries: 100
+  build:
+    kind: hnsw
+    params: {m: 16, ef_construction: 64}
+    query_values: [40]
+  mode: default
+  control_mode: "off"
+  reported_modes: [relaxed_order]
+  verdict_filters:
+  - kind: bucket
+    percent: 10
+  - kind: bucket
+    percent: 1
+  max_loss: 0.05
+  alpha: 0.05

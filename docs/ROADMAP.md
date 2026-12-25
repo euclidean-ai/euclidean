@@ -158,8 +158,10 @@ file with the same digests lets anyone rerun locally or in another CI system.
   centroid rank.
 - Built: `euclidean filtered-grid`, `euclidean ann-diff`, `experiments/m3b/grid.yaml`, and
   the manual workflow `M3b filtered search grid and upgrade diff` (ADR 0009).
+- Registered hypothesis H1 (ADR 0013): on 1.0.0 defaults, a random 10% or 1% filter costs less
+  than 0.05 recall@10. Decided on 200 chunk queries.
 - **Done when:** the registered filter grid has run on both images and the diff report
-  lists every case whose results changed.
+  lists every case whose results changed, and H1 has a recorded verdict.
 
 #### M3c: miss attribution → v0.1 (attribution built; graded labels and v0.1 pending)
 - Deterministic cause for every miss (section 6), with evidence and one suggested remedy.

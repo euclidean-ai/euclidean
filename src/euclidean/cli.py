@@ -277,6 +277,24 @@ def format_filtered_cell(key: str, cell: dict) -> str:
             f"empty_reference {cell['empty_reference_cases']}")
 
 
+def format_hypothesis(h: dict) -> list[str]:
+    lines = [f"{h['id']}: {h['verdict']} ({h['reason']})"]
+    for name, b in h["bounds"].items():
+        lines.append(f"  {name}: recall change {b['mean']:+.3f}, lower bound {b['lower']:+.3f}, "
+                     f"upper bound {b['upper']:+.3f}")
+    for name, c in [*h["reported"].items(), *h["exploratory"].items()]:
+        recall = "n/a" if c["recall"] is None else f"{c['recall']:.3f} (unfiltered {c['unfiltered_recall']:.3f})"
+        lines.append(f"  {name}: recall {recall}, short {c['queries_short']}, empty {c['queries_empty']} "
+                     f"of {c['queries']} queries per build")
+    for name, d in h["dev_queries"].items():
+        if d["difference"] is not None:
+            lines.append(f"  dev queries, {name}: recall change {d['difference']:+.3f}")
+    disagree = [n for n in h["bounds"] if h["dev_queries"][n]["within_max_loss"] is False]
+    if h["verdict"] == "supported" and disagree:
+        lines.append(f"  WARNING: the result did not carry over to the dev queries: {', '.join(disagree)}")
+    return lines
+
+
 def cmd_filtered_grid(args: argparse.Namespace) -> int:
     grid, grid_sha = load_filtered_grid(args.grid)
     spec = load_distractor_spec(args.distractors)
@@ -305,6 +323,8 @@ def cmd_filtered_grid(args: argparse.Namespace) -> int:
         print(f"builds that skipped the index, left out of the numbers above: {len(record['plan_misses'])}")
     if record["unsupported_cells"]:
         print(f"unsupported on this pgvector: {len(record['unsupported_cells'])} cells")
+    if "hypothesis" in record:
+        print("\n".join(format_hypothesis(record["hypothesis"])))
     print(f"run record {out} sha256 {hashlib.sha256(text.encode('utf-8')).hexdigest()}")
     if args.timings:
         conditions = {"platform": platform.platform(), "engine": record["engine"], "image": args.image,

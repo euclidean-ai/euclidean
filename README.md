@@ -138,6 +138,11 @@ uv run euclidean filtered-grid --image pgvector-1.0.0 --dsn ... --out runs/m3b-1
 uv run euclidean ann-diff runs/m3b-0.8.7.json runs/m3b-1.0.0.json --out runs/m3b-diff.md
 ```
 
+The grid also registers one hypothesis (ADR 0013): on pgvector 1.0.0 defaults, a random filter
+keeping 10% or 1% of rows costs less than 0.05 recall@10. 200 code chunks used as queries decide
+it, and `filtered-grid` prints the verdict: supported, rejected, inconclusive, invalid or not
+measured.
+
 ### Miss attribution (Module 3c)
 
 `euclidean attribute` gives each miss a cause from fixed rules, with the evidence behind it
