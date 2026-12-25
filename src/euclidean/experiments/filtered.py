@@ -217,8 +217,11 @@ class HypothesisRun:
         cell, base = self._cell(name, flt, mode), self._cell(name, none, mode)
         scored = [q for q in ids if self.queries[name][q]["exact"][flt.label()]
                   and self.queries[name][q]["exact"]["none"]]
-        filtered = {q: statistics.fmean(cell["queries"][q]["recall"]) for q in scored}
-        unfiltered = {q: statistics.fmean(base["queries"][q]["recall"]) for q in scored}
+        used = [a and b for a, b in zip(cell["index_used"], base["index_used"])]
+        builds = [r for r, ok in enumerate(used) if ok]
+        scored = scored if builds else []
+        filtered = {q: statistics.fmean(cell["queries"][q]["recall"][r] for r in builds) for q in scored}
+        unfiltered = {q: statistics.fmean(base["queries"][q]["recall"][r] for r in builds) for q in scored}
         returned = [[cell["queries"][q]["returned"][r] for q in ids] for r in range(self.grid.repeats)]
         return {"queries": len(ids),
                 "recall": round(statistics.fmean(filtered.values()), 6) if scored else None,
@@ -227,7 +230,7 @@ class HypothesisRun:
                 if scored else None,
                 "queries_short": [sum(n < self.grid.k for n in build) for build in returned],
                 "queries_empty": [sum(n == 0 for n in build) for build in returned],
-                "index_used": [a and b for a, b in zip(cell["index_used"], base["index_used"])]}
+                "index_used": used}
 
     def _decision_cell(self, flt: FilterSpec) -> dict:
         none = next(f for f in self.grid.filters if f.kind == "none")

@@ -7,7 +7,8 @@ from euclidean.cli import format_hypothesis
 from euclidean.corpus.store import Entry
 from euclidean.experiments.ann import GridError
 from euclidean.experiments.diff import diff_records
-from euclidean.experiments.filtered import FilteredGridSpec, load_filtered_grid, run_filtered_grid
+from euclidean.experiments.filtered import (FilteredGridSpec, HypothesisRun, cell_key, load_filtered_grid,
+                                            run_filtered_grid)
 from euclidean.experiments.hypothesis import decide, mean_bounds, sample_entries, t_quantile, without_self
 
 BUILD = {"kind": "hnsw", "params": {"m": 4, "ef_construction": 16}, "query_values": [40]}
@@ -189,3 +190,26 @@ def test_cli_warns_only_when_support_does_not_carry_over(world, verdict, differe
     lines = format_hypothesis(h)
     assert any("WARNING" in line for line in lines) is warns
     assert any(f"dev queries, bucket<50: recall change {difference:+.3f}" in line for line in lines)
+
+
+def test_summary_leaves_out_builds_that_skipped_the_index():
+    grid = FilteredGridSpec.model_validate(GRID)
+    spec = grid.hypothesis
+    flt = spec.verdict_filters[0]
+    none = next(f for f in grid.filters if f.kind == "none")
+    runner = object.__new__(HypothesisRun)
+    runner.spec, runner.grid, runner.value = spec, grid, spec.build.query_values[0]
+    runner.queries = {"corpus": {"q": {"exact": {flt.label(): ["a"], "none": ["a"]}}}}
+    key = cell_key(spec.build, runner.value, flt, spec.mode)
+    base_key = cell_key(spec.build, runner.value, none, spec.mode)
+
+    def result(recall, used):
+        return {"index_used": used, "queries": {"q": {"recall": recall, "returned": [3, 3]}}}
+
+    runner.results = {"corpus": {key: result([0.0, 1.0], [True, False]), base_key: result([1.0, 1.0], [True, True])}}
+    summary = runner._summary("corpus", flt, spec.mode, ["q"])
+    assert (summary["recall"], summary["unfiltered_recall"], summary["difference"]) == (0.0, 1.0, -1.0)
+    assert summary["index_used"] == [True, False]
+    runner.results["corpus"][key]["index_used"] = [False, False]
+    summary = runner._summary("corpus", flt, spec.mode, ["q"])
+    assert summary["recall"] is None and summary["difference"] is None
