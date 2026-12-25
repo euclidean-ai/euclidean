@@ -17,8 +17,8 @@ INDEX_PARAMS = {"hnsw": ("ef_construction", "m"), "ivfflat": ("lists",)}
 QUERY_SETTING = {"hnsw": "hnsw.ef_search", "ivfflat": "ivfflat.probes"}
 ITERATIVE_MODES = {"hnsw": ("off", "strict_order", "relaxed_order"), "ivfflat": ("off", "relaxed_order")}
 SCAN_SETTINGS = {"hnsw": ("hnsw.ef_search", "hnsw.iterative_scan", "hnsw.max_scan_tuples",
-                          "hnsw.scan_mem_multiplier"),
-                 "ivfflat": ("ivfflat.probes", "ivfflat.iterative_scan", "ivfflat.max_probes")}
+                          "hnsw.scan_mem_multiplier", "work_mem"),
+                 "ivfflat": ("ivfflat.probes", "ivfflat.iterative_scan", "ivfflat.max_probes", "work_mem")}
 FILTER_KINDS = ("none", "target", "bucket")
 
 
@@ -263,11 +263,13 @@ class PgEngine:
         return ANN_INDEX in self.ann_plan(kind, value, query, limit, iterative, where)
 
     def ann_search(self, kind: str, value: int, query: np.ndarray, k: int, multiplier: int, max_multiplier: int,
-                   iterative: str | None = "off", where: str = "") -> tuple[list[tuple[Entry, float]], int]:
+                   iterative: str | None = "off", where: str = "",
+                   symbols_needed: int | None = None) -> tuple[list[tuple[Entry, float]], int]:
+        needed = k if symbols_needed is None else symbols_needed
         limit = k * multiplier
         while True:
             rows = self.ann_query(kind, value, query, limit, iterative, where)
             symbols = {e.symbol_id for e, _ in rows}
-            if len(symbols) >= k or len(rows) < limit or limit >= k * max_multiplier:
-                return _until_k_symbols(rows, k), limit
+            if len(symbols) >= needed or len(rows) < limit or limit >= k * max_multiplier:
+                return _until_k_symbols(rows, needed), limit
             limit = min(limit * 2, k * max_multiplier)
