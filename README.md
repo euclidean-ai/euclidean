@@ -157,6 +157,31 @@ uv run euclidean attribute --model bge-small --grid-record runs/m3a-pgvector-0.8
 Misses no rule explains are marked `unexplained` for a person to review; the tool never
 changes a label.
 
+### Your own repository (Module 5)
+
+Mine candidate cases from fix commits, review them yourself, then run the same methods:
+
+```
+uv run euclidean mine --repo ../yourproject --name yourproject --glob 'src/yourpkg/**/*.py'
+uv run euclidean review --manifest data/yourproject/manifest.yaml --reviewer "Your Name"
+uv run euclidean lint --manifest data/yourproject/manifest.yaml
+uv run euclidean build-corpus --repo ../yourproject --manifest data/yourproject/manifest.yaml
+uv run euclidean run --manifest data/yourproject/manifest.yaml --method bm25 --method random
+```
+
+Without `--github owner/name`, queries come from commit messages. They describe the fix and
+risk leaking the answer. Both commit-message and PR-text queries must be rewritten as
+symptom-only queries before acceptance. Only cases a person accepts are scored. Mining starts at `--pin` (default HEAD), skips lint, typo and
+non-fix Conventional Commits, and keeps changes of 1–3 matching files.
+
+The read-only `lint` command validates the schema and warns about fix-derived candidate
+queries, exact label-name mentions (file paths, file names, and symbols), and duplicate
+query text after case and whitespace normalization. These warnings are evidence for human
+review, not proof of leakage. Rejected cases are excluded. Use lint during dataset
+preparation, not to tune retrieval against heldout cases. Exit codes: 0 for a valid
+manifest, 1 for warnings with `--strict`, 2 for an invalid manifest or input error.
+Lint never changes a label, query, status, or split.
+
 ## Principles
 
 1. **Labels are independent of every retriever.** They come from fix commits or a person's
@@ -191,7 +216,7 @@ uv run python scripts/mine_click_cases.py --max-cases 50
 
 `rebase_labels.py --check` verifies that every label exists at its case's parent commit.
 `apply_review.py` applies review proposals from `data/click/review_proposals.yaml` that a
-named person accepts.
+named person accepts. The Click script uses the shared mining code behind `euclidean mine`.
 
 ## Configuration
 
@@ -238,7 +263,8 @@ A blobless clone fetches file contents from GitHub on demand. Use a full clone o
 - [ ] pgvector 1.0 filtered search, 0.8.7 → 1.0 upgrade diff, miss attribution (v0.1)
 - [ ] Code-trained embedding model comparison (Jina code) against the bge-small baseline
 - [ ] Claude Code diagnostics: how the agent's own search reaches the fix (v0.2)
-- [ ] Run Euclidean on your own repository
+- [ ] Run Euclidean on your own repository (mining and review built; tree-sitter and an external
+  dataset pending)
 - [ ] Public comparison: agent search alone vs agent plus retrieval
 
 Details, invariants and decision gates are in [docs/ROADMAP.md](docs/ROADMAP.md).

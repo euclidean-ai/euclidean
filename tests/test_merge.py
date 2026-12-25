@@ -27,6 +27,16 @@ def test_candidates_are_refreshed_and_new_ones_added():
     assert (r.refreshed, r.added) == (["a"], ["new"])
 
 
+def test_rewritten_candidate_keeps_the_human_query_and_notes():
+    rewritten = {**case("a", query="hand-written symptom"), "query_source": "author_rewrite", "notes": "REVIEW x"}
+    mined = {**case("a", query="mined query"), "query_source": "pr_text", "fix_commit": "new"}
+    r = merge_cases([rewritten], [mined], scanned={"a"})
+    (out,) = r.cases
+    assert (out["query"], out["query_source"], out["notes"], out["status"]) == (
+        "hand-written symptom", "author_rewrite", "REVIEW x", "candidate")
+    assert out["fix_commit"] == "new"
+
+
 def test_examined_but_not_produced_candidate_is_dropped():
     # e.g. the miner now recognizes the commit's PR as a release PR and skips it
     r = merge_cases([case("gone")], mined=[], scanned={"gone"})

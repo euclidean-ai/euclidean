@@ -10,7 +10,8 @@ Euclidean is an evaluation tool for code retrieval. It scores pgvector exact and
 search, Postgres full-text search and BM25 against labels taken from real fix commits.
 
 - `src/euclidean/dataset/`: manifest schema and validation, symbol extraction, label rules
-  (`labels.py`), review proposals (`review.py`), miner merge rules.
+  (`labels.py`), mining from fix commits (`mining.py`), review proposals and the terminal
+  review loop (`review.py`), miner merge rules, dataset lint (`lint.py`).
 - `src/euclidean/corpus/`: symbol chunker, content-addressed chunk store, document template.
 - `src/euclidean/search/`: tokenizer, BM25, baselines, retrieval methods.
 - `src/euclidean/engines/pg.py`: the Postgres and pgvector adapter. `src/euclidean/embed.py`:

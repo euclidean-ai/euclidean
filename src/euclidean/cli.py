@@ -1,22 +1,29 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
+import yaml
 
 from euclidean.corpus.distractors import (DistractorError, build_distractors, distractor_summary, fetch_distractors,
                                           load_distractor_spec)
 from euclidean.corpus.document import DOCUMENT_TEMPLATE
 from euclidean.corpus.store import ChunkStore, Entry, StoreError, build_version
 from euclidean.dataset.gitrepo import GitRepo
+from euclidean.dataset.lint import lint_manifest
 from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Split, load_manifest
+from euclidean.dataset.mining import (CommitMessageQueries, GitHubQueries, MineSpec, MiningError,
+                                      dataset_entry, dump_manifest, mine_cases, write_manifest)
+from euclidean.dataset.review import ReviewError, review_at_terminal
 from euclidean.diagnose.attribution import build_attribution
 from euclidean.diagnose.attribution import render_markdown as render_attribution
 from euclidean.embed import MODELS, EmbeddingCache, EmbeddingError, make_embedder
@@ -270,6 +277,65 @@ def cmd_ann_grid(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_lint(args: argparse.Namespace) -> int:
+    manifest = load_manifest(args.manifest)
+    findings = lint_manifest(manifest)
+    for finding in findings:
+        print(f"warning [{finding.code}] {finding.case_id}: {finding.message}")
+    print(f"lint: {len(findings)} warnings")
+    return 1 if args.strict and findings else 0
+
+
+def cmd_mine(args: argparse.Namespace) -> int:
+    repo = GitRepo(args.repo)
+    pin = repo.resolve(args.pin)
+    repo_url = args.repo_url
+    if not repo_url:
+        try:
+            repo_url = repo._git("remote", "get-url", "origin").strip()
+        except subprocess.CalledProcessError:
+            print("the repository has no origin remote; pass --repo-url", file=sys.stderr)
+            return 2
+    spec = MineSpec(name=args.name, case_prefix=args.case_prefix or args.name, corpus_globs=tuple(args.glob),
+                    rev=pin, since=args.since, grep=args.grep, max_cases=args.max_cases, max_files=args.max_files,
+                    heldout_fraction=args.heldout_fraction)
+    if args.github:
+        queries = GitHubQueries(args.github, Path(args.github_cache) / args.github.replace("/", "__"))
+    else:
+        queries = CommitMessageQueries(repo)
+    result = mine_cases(repo, spec, queries, log=print)
+    out = Path(args.out or f"data/{args.name}/manifest.yaml")
+    merged = write_manifest(out, dataset_entry(spec, repo_url, pin), result)
+    for line in result.skipped:
+        print(f"[skip] {line}")
+    print(f"added {len(merged.added)}, refreshed {len(merged.refreshed)}, kept {len(merged.kept)} human-owned, "
+          f"dropped {len(merged.dropped)}; wrote {len(merged.cases)} cases to {out}")
+    print(f"next: euclidean review --manifest {out} --reviewer YOUR_NAME")
+    return 0
+
+
+def _save_manifest(path: Path):
+    def save(data: dict) -> None:
+        Manifest.model_validate(data)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(dump_manifest(data), encoding="utf-8")
+        os.replace(tmp, path)
+    return save
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    if not sys.stdin.isatty():
+        print("review needs a person at an interactive terminal; decisions cannot be piped in", file=sys.stderr)
+        return 2
+    path = Path(args.manifest)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    result = review_at_terminal(data, args.reviewer, args.on, input, print, _save_manifest(path),
+                                set(args.case) if args.case else None)
+    print(f"reviewed {len(result.reviewed)}, rejected {len(result.rejected)}, rewrote {len(result.rewritten)} "
+          f"queries, skipped {len(result.skipped)}{'; stopped early' if result.stopped else ''}")
+    return 0
+
+
 def format_filtered_cell(key: str, cell: dict) -> str:
     s = cell["summary"].get("ann_recall_symbols")
     recall = "ann_recall n/a" if s is None else f"ann_recall {s['mean']:.3f} [{s['min']:.3f}-{s['max']:.3f}]"
@@ -412,6 +478,32 @@ def parser() -> argparse.ArgumentParser:
     a.add_argument("--out", required=True)
     a.add_argument("--timings")
     a.set_defaults(func=cmd_ann_grid)
+    li = sub.add_parser("lint", help="check benchmark data for possible leakage")
+    li.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    li.add_argument("--strict", action="store_true", help="exit nonzero on warnings")
+    li.set_defaults(func=cmd_lint)
+    mi = sub.add_parser("mine")
+    mi.add_argument("--repo", required=True)
+    mi.add_argument("--name", required=True)
+    mi.add_argument("--glob", action="append", required=True)
+    mi.add_argument("--case-prefix")
+    mi.add_argument("--pin", default="HEAD")
+    mi.add_argument("--repo-url")
+    mi.add_argument("--github")
+    mi.add_argument("--github-cache", default=".cache/github")
+    mi.add_argument("--since")
+    mi.add_argument("--grep", default="fix")
+    mi.add_argument("--max-cases", type=int, default=20)
+    mi.add_argument("--max-files", type=int, default=3)
+    mi.add_argument("--heldout-fraction", type=float, default=0.3)
+    mi.add_argument("--out")
+    mi.set_defaults(func=cmd_mine)
+    rv = sub.add_parser("review")
+    rv.add_argument("--manifest", default=DEFAULT_MANIFEST)
+    rv.add_argument("--reviewer", required=True)
+    rv.add_argument("--on", default=datetime.date.today().isoformat())
+    rv.add_argument("--case", action="append")
+    rv.set_defaults(func=cmd_review)
     f = sub.add_parser("filtered-grid")
     f.add_argument("--grid", default="experiments/m3b/grid.yaml")
     f.add_argument("--distractors", default="experiments/m3a/corpus.yaml")
@@ -462,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except (ManifestError, StoreError, EmbeddingError, PgError, DistractorError, GridError, DiffError,
-            ValueError, OSError) as exc:
+            MiningError, ReviewError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
