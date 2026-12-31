@@ -1,5 +1,8 @@
 # Roadmap
 
+> **Replaced by [PLAN.md](PLAN.md) on 2026-12-27.** Sections 3 (invariants), 10 (non-goals) and 11
+> (known traps) still apply. The rest is history and no longer says what to build next.
+
 Snapshot written 2026-12-20. Lines marked [VERIFY] may be out of date.
 
 ## 0. How to use this file
