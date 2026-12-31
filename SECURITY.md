@@ -9,8 +9,9 @@ with `--dsn` or `EUCLIDEAN_DSN`. In that database it creates and writes to a sch
 `euclidean`. It runs no server and has no user accounts.
 
 Treat these as untrusted: benchmark queries mined from GitHub issues and pull requests, the
-source code of the repositories being indexed, manifest files from other people, downloaded
-models, and, once Claude Code diagnostics exist, everything an agent reads or writes.
+source code of the repositories being indexed, manifest files from other people, the answer keys,
+result files and documents given to `euclidean evidence`, downloaded models, and, once Claude Code
+diagnostics exist, everything an agent reads or writes.
 
 ## Reporting vulnerabilities
 

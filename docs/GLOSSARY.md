@@ -1,5 +1,16 @@
 # Glossary
 
+## Document passages
+
+- **Passage:** the exact text in a document that a person marked as needed to answer a question.
+- **Chunk:** a piece the user's system cut from a document. Chunks may overlap.
+- **Complete, partial, absent:** all, some or none of a passage's characters are in the first k chunks,
+  not counting spaces (ADR 0015).
+- **Edition:** one version of a document. It is part of the document id, so text from another edition
+  does not count.
+
+## Click benchmark
+
 - **Case:** one query with its labels, fix commit and base commit.
 - **Label:** a symbol (`path::Qualified.name`) the fix changed, mapped to the base commit.
   Labels come from fix commits, never from search results.

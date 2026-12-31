@@ -2,7 +2,7 @@
 
 **Find out why code search misses the code your coding agent needs.**
 
-[Roadmap](docs/ROADMAP.md) · [Design decisions](docs/adr) · [Glossary](docs/GLOSSARY.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/euclideanlabs/euclidean/issues)
+[Plan](docs/PLAN.md) · [Design decisions](docs/adr) · [Glossary](docs/GLOSSARY.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/euclidean-ai/euclidean/issues)
 
 ![status](https://img.shields.io/badge/status-alpha-orange)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -51,10 +51,41 @@ cases, queries that name a label, and labels with no chunk.
 `ident-v1`. A version change produces new chunk and document ids, so old and new results
 never mix silently.
 
-## Quickstart
+## Check one document passage (new)
+
+Search can return the right document and still cut off the sentence the reader needed. A **passage**
+is that exact text, marked by a person. `euclidean evidence` says whether it came back complete,
+partial or absent, and prints what is missing. It needs no model and no database:
 
 ```
-git clone https://github.com/euclideanlabs/euclidean.git
+git clone https://github.com/euclidean-ai/euclidean.git
+cd euclidean
+uv sync
+uv run euclidean evidence --cases examples/leave-policy/cases.jsonl --results examples/leave-policy/after.jsonl --documents examples/leave-policy/documents --k 3
+```
+
+```
+leave-01  How many unused days carry over, and when do they expire?
+  right document returned: yes (leave-policy-2024.txt)
+  passage: partial, 69 of 106 characters
+  missing: "unless the employee was on protected leave."
+k = 3. Spaces and letter case are ignored. A passage may be spread over several chunks.
+```
+
+`before.jsonl` is the same search with larger chunks, and it returns the whole passage. To check your
+own search, write the same three inputs:
+
+- `cases.jsonl`: one line per question, with the passages it needs, pasted as quotes.
+- `after.jsonl`: one line per question, with the chunks your search returned, best first.
+- `documents/`: the text your chunks were cut from. A `doc_id` is a file path inside this folder.
+
+The rules are in [ADR 0015](docs/adr/0015-evidence-coverage.md). This is the first step of the
+[plan](docs/PLAN.md).
+
+## Quickstart: the Click benchmark
+
+```
+git clone https://github.com/euclidean-ai/euclidean.git
 cd euclidean
 git clone https://github.com/pallets/click.git .cache/repos/click
 uv sync
@@ -230,18 +261,15 @@ Pass a connection string, or run with `--engine numpy` only.
 **Label tools are slow**
 A blobless clone fetches file contents from GitHub on demand. Use a full clone of Click.
 
-## Roadmap
+## Plan
 
-- [x] Benchmark labels and metrics, scored at each fix's parent commit
-- [x] Chunk store, baselines, BM25, `ts_rank`, exact search in numpy and pgvector
-- [ ] bge-small baseline verified byte-identical; pgvector agreement on a real database
-- [ ] pgvector 1.0 filtered search, 0.8.7 → 1.0 upgrade diff, miss attribution (v0.1)
-- [ ] Code-trained embedding model comparison (Jina code) against the bge-small baseline
-- [ ] Claude Code diagnostics: how the agent's own search reaches the fix (v0.2)
-- [ ] Run Euclidean on your own repository
-- [ ] Public comparison: agent search alone vs agent plus retrieval
+- [x] Check whether a passage came back complete (`euclidean evidence`)
+- [ ] Explain where a pgvector search lost one passage: the row, the filter, the vector or the index
+- [ ] Compare two runs and list the passages lost and regained
+- [ ] Test whether incomplete passages lead to wrong answers
 
-Details, invariants and decision gates are in [docs/ROADMAP.md](docs/ROADMAP.md).
+Milestones and the stop rule are in [docs/PLAN.md](docs/PLAN.md). The Click benchmark and the
+approximate-search experiments are finished and stay as they are.
 
 ## Contributing
 
@@ -251,7 +279,7 @@ adding a method or a dataset.
 
 ## Contact
 
-- **Bugs and feature requests:** [GitHub Issues](https://github.com/euclideanlabs/euclidean/issues)
+- **Bugs and feature requests:** [GitHub Issues](https://github.com/euclidean-ai/euclidean/issues)
 - **Security problems:** a private report through GitHub's security advisories for this
   repository, not a public issue
 

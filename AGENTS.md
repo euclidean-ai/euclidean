@@ -2,13 +2,15 @@
 
 Instructions for contributors and coding agents. Apply to the entire repository. Read
 [SECURITY.md](SECURITY.md) before changing trust boundaries, and `docs/adr/` before changing
-a method, metric or dataset rule.
+a method, metric or dataset rule. [docs/PLAN.md](docs/PLAN.md) says what to build next.
 
 ## Architecture
 
 Euclidean is an evaluation tool for code retrieval. It scores pgvector exact and approximate
 search, Postgres full-text search and BM25 against labels taken from real fix commits.
 
+- `src/euclidean/eval/evidence.py`: whether a required document passage came back (ADR 0015).
+  `src/euclidean/documents/`: reads the answer key, results and documents, and runs that check.
 - `src/euclidean/dataset/`: manifest schema and validation, symbol extraction, label rules
   (`labels.py`), review proposals (`review.py`), miner merge rules.
 - `src/euclidean/corpus/`: symbol chunker, content-addressed chunk store, document template.

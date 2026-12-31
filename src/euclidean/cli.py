@@ -19,6 +19,8 @@ from euclidean.dataset.gitrepo import GitRepo
 from euclidean.dataset.manifest import Manifest, ManifestError, ReviewStatus, Split, load_manifest
 from euclidean.diagnose.attribution import build_attribution
 from euclidean.diagnose.attribution import render_markdown as render_attribution
+from euclidean.documents.check import PassageCheck, check_passages
+from euclidean.documents.files import load_cases, load_documents, load_results
 from euclidean.embed import MODELS, EmbeddingCache, EmbeddingError, make_embedder
 from euclidean.engines.pg import PgEngine, PgError
 from euclidean.experiments.ann import GridError, load_grid, run_ann_grid
@@ -380,6 +382,23 @@ def cmd_attribute(args: argparse.Namespace) -> int:
     return 0
 
 
+def format_passage_check(check: PassageCheck) -> list[str]:
+    c = check.coverage
+    lines = [f"{check.case_id}  {check.question}",
+             f"  right document returned: {'yes' if c.document_returned else 'no'} ({check.doc_id})",
+             f"  passage: {c.status}, {c.covered} of {c.required} characters"]
+    return lines + [f'  missing: "{" ".join(text.split())}"' for text in check.missing_text]
+
+
+def cmd_evidence(args: argparse.Namespace) -> int:
+    cases = load_cases(args.cases)
+    checks = check_passages(cases, load_results(args.results), load_documents(args.documents, cases.values()), args.k)
+    for check in checks:
+        print("\n".join(format_passage_check(check)))
+    print(f"k = {args.k}. Spaces and letter case are ignored. A passage may be spread over several chunks.")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="euclidean")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -441,6 +460,12 @@ def parser() -> argparse.ArgumentParser:
     t.add_argument("--out")
     t.add_argument("--markdown")
     t.set_defaults(func=cmd_attribute)
+    v = sub.add_parser("evidence", help="check whether required passages came back complete")
+    v.add_argument("--cases", required=True, help="JSON Lines file of questions and their required passages")
+    v.add_argument("--results", required=True, help="JSON Lines file of the chunks your search returned, best first")
+    v.add_argument("--documents", required=True, help="folder of source texts; a document id is a file path inside it")
+    v.add_argument("--k", type=int, default=10, help="how many returned chunks to count")
+    v.set_defaults(func=cmd_evidence)
     r = sub.add_parser("run")
     r.add_argument("--manifest", default=DEFAULT_MANIFEST)
     r.add_argument("--store", default=DEFAULT_STORE)
